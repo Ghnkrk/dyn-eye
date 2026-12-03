@@ -66,7 +66,9 @@ def version_dataset(
     dvc_dir = cfg.PROJECT_ROOT / ".dvc"
     if not dvc_dir.exists():
         log.info("Initializing DVC...")
-        rc, out, err = _run_cmd(["dvc", "init"], cwd=cwd)
+        # No git checkout (e.g. inside the Docker image) -> DVC without an SCM
+        no_scm = not (cfg.PROJECT_ROOT / ".git").exists()
+        rc, out, err = _run_cmd(["dvc", "init"] + (["--no-scm"] if no_scm else []), cwd=cwd)
         if rc != 0:
             return {
                 "success": False,

@@ -17,6 +17,7 @@ Quick-start commands:
     # Fast demo pipeline (reuse cached crops)
     python main.py discover --use-cache
 """
+import os
 import sys
 import argparse
 from pathlib import Path
@@ -59,7 +60,8 @@ Commands:
             "src.api.main:app",
             host=cfg.DASHBOARD_HOST,
             port=port,
-            reload=True,
+            # Auto-reload is for local development; the Docker image sets API_RELOAD=0
+            reload=os.environ.get("API_RELOAD", "1").strip().lower() in ("1", "true", "yes"),
             reload_dirs=["src"],
         )
 

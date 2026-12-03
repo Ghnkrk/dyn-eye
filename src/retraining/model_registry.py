@@ -14,7 +14,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import config as cfg
-from src.utils import get_logger, save_json
+from src.utils import get_logger, resolve_project_path, save_json
 
 log = get_logger("model_registry")
 
@@ -171,7 +171,7 @@ class ModelRegistry:
         if not src.exists():
             return {"success": False, "error": f"Uploaded model file not found: {new_model_path}"}
 
-        dst = Path(entry["path"])
+        dst = Path(resolve_project_path(entry["path"]))
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(str(src), str(dst))
 
@@ -198,7 +198,7 @@ class ModelRegistry:
         self._save()
 
         try:
-            path = Path(entry["path"])
+            path = Path(resolve_project_path(entry["path"]))
             if path.exists():
                 path.unlink()
         except OSError as e:
@@ -218,7 +218,7 @@ class ModelRegistry:
         if not entry:
             return {"success": False, "error": f"Version '{version_id}' not found"}
 
-        src = Path(entry["path"])
+        src = Path(resolve_project_path(entry["path"]))
         if not src.exists():
             # Fallback path remapping for migrated workspace paths
             fallback_src = cfg.MODEL_VERSIONS_DIR / src.name
@@ -278,7 +278,7 @@ class ModelRegistry:
         if not entry:
             return {"success": False, "error": f"Version '{target_version_id}' not found"}
 
-        src = Path(entry["path"])
+        src = Path(resolve_project_path(entry["path"]))
         if not src.exists():
             # Fallback path remapping for migrated workspace paths
             fallback_src = cfg.MODEL_VERSIONS_DIR / src.name

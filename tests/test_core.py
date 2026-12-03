@@ -248,3 +248,22 @@ def test_llm_parse_json_handles_reasoning_and_fences():
     assert parse_json('Sure! {"a": 1} hope that helps') == {"a": 1}
     with pytest.raises(Exception):
         parse_json("no json here")
+
+
+# ── paths stored on another machine (Windows checkout <-> Docker /app) ──
+
+def test_resolve_project_path_reanchors_foreign_paths(tmp_path, monkeypatch):
+    import config as cfg
+    from src.utils import resolve_project_path
+
+    monkeypatch.setattr(cfg, "PROJECT_ROOT", tmp_path)
+    model = tmp_path / "models" / "versions" / "best_v2.pt"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"x")
+
+    assert resolve_project_path(r"C:\Users\me\dyn-eye\models\versions\best_v2.pt") == str(model)
+    assert resolve_project_path("/app/models/versions/best_v2.pt") == str(model)
+    assert resolve_project_path(str(model)) == str(model)                      # already valid
+    assert resolve_project_path("/app/data/input_images/a.jpg") == str(tmp_path / "data" / "input_images" / "a.jpg")
+    assert resolve_project_path("/elsewhere/file.txt") == "/elsewhere/file.txt"  # no anchor: unchanged
+    assert resolve_project_path(None) == "" and resolve_project_path("") == ""

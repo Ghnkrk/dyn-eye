@@ -24,7 +24,7 @@ from typing import Any
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import config as cfg
-from src.utils import get_logger, save_json, load_json, LogStream
+from src.utils import get_logger, save_json, load_json, LogStream, resolve_project_path
 from src.utils.io_helpers import list_images
 from src.utils.llm import chat_json
 
@@ -150,7 +150,7 @@ class AnnotationMapper:
         for rec in candidates:
             if added >= cfg.REPLAY_MAX_IMAGES:
                 break
-            src = Path(rec["image_path"])
+            src = Path(resolve_project_path(rec["image_path"]))
             if not src.exists():
                 fallback = cfg.INPUT_IMAGES_DIR / src.name
                 if not fallback.exists():
@@ -274,7 +274,7 @@ class AnnotationMapper:
                 if not source_image or not bbox:
                     continue
 
-                src_img = Path(source_image)
+                src_img = Path(resolve_project_path(source_image))
                 if not src_img.exists():
                     # Fallback to the current project input images directory
                     fallback_img = cfg.INPUT_IMAGES_DIR / src_img.name

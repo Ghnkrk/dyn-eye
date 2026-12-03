@@ -1,20 +1,33 @@
+# DYN-EYE: backend (GPU) + dashboard.   docker compose up --build
+# Dashboard: http://localhost:3000   API: http://localhost:8501
 services:
   api:
     build:
       context: .
       dockerfile: Dockerfile
+    image: dyn-eye-api
     ports:
       - "8501:8501"
     env_file:
-      - .env          # API keys; never baked into the image
+      - .env          # GEMINI_API_KEY / GROQ_API_KEY; never baked into the image
     environment:
-      - PORT=8501
+      # Overrides for the container: Windows paths from .env would not exist here
+      - MLFLOW_TRACKING_URI=file:///app/data/mlruns
+      - DVC_GIT_COMMIT=0
+      - API_RELOAD=0
     volumes:
+      # Same folders the local (Windows) run uses, so both share one state.
+      # Paths stored by either side are re-anchored on load (resolve_project_path).
       - ./data:/app/data
       - ./models:/app/models
+      - ./logs:/app/logs
+      - ./runs:/app/runs          # YOLO training outputs
+      - dvc-store:/app/.dvc       # DVC metadata + cache for dataset versions
+      - model-cache:/cache        # DINOv2 / Ultralytics downloads
+    gpus: all                     # needs an NVIDIA driver + Docker Desktop WSL2 GPU support
+    shm_size: "4gb"               # PyTorch data loaders use shared memory
     networks:
       - dyneye-net
-    command: python main.py api
     restart: unless-stopped
 
   web:
@@ -22,25 +35,26 @@ services:
       context: ./web
       dockerfile: Dockerfile
       args:
-        # next.config.ts's rewrites() is evaluated at `next build` time, not
-        # per-request — this must be a build arg, not just a runtime env var,
-        # or the image bakes in the Dockerfile's localhost fallback instead.
+        # next.config.ts's rewrites() is evaluated at `next build` time, so the
+        # API address must be a build arg, not only a runtime env var.
         API_PROXY_TARGET: http://api:8501
+    image: dyn-eye-web
     ports:
       - "3000:3000"
     environment:
-      # Harmless at runtime (rewrites() won't re-read it), kept so any other
-      # runtime code that references this var sees the right value too.
       - API_PROXY_TARGET=http://api:8501
-      # NEXT_PUBLIC_WS_URL intentionally unset: the browser falls back to
-      # ws://<page-hostname>:8501/ws/stream, which resolves correctly against
-      # the api service's host-published port regardless of where the
-      # browser is connecting from.
+      # NEXT_PUBLIC_WS_URL unset: the browser connects to ws://<host>:8501/ws/stream,
+      # the api service's published port.
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     networks:
       - dyneye-net
     restart: unless-stopped
+
+volumes:
+  dvc-store:
+  model-cache:
 
 networks:
   dyneye-net:

@@ -22,19 +22,32 @@ dist/
 build/
 .vscode/
 .idea/
+.claude/
+.pytest_cache/
 .dvc/
 .env
+
+# Runtime state is mounted as volumes (see docker-compose.yml), never baked in
+data/
+models/
 logs/
-data/crops/
-data/clusters/
-data/yolo_dataset/
 runs/
 mlruns/
 *.log
 *.sqlite3
 *.db
 *.index
+*.pt
 
-# The Next.js app has its own Dockerfile/build context (web/) — keep its
-# node_modules and build output out of the API image's build context.
+# Datasets, reports and other bulky files the API never imports
+Dataset/
+docs/
+tests/
+*.pdf
+*.docx
+*.ipynb
+*.png
+*.dvc
+
+# The Next.js app has its own Dockerfile/build context (web/)
 web/

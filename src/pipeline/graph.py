@@ -23,7 +23,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import config as cfg
 from src.pipeline.state import PipelineState
-from src.utils import get_logger, LogStream
+from src.utils import get_logger, LogStream, resolve_project_path
 from src.utils.metrics import MetricsTracker
 from src.features.known_defects_registry import get_known_defect_names
 
@@ -180,16 +180,12 @@ def _remap_cache_paths(annotations: list[dict]) -> list[dict]:
     Remap image paths in VLM cache from Docker paths (/app/...)
     to the actual PROJECT_ROOT. Ensures cross-environment compatibility.
     """
-    project_root = str(cfg.PROJECT_ROOT).replace("\\", "/")
     remapped = []
     for ann in annotations:
         ann = dict(ann)  # shallow copy
         img_path = ann.get("image_path", "")
-        # Replace Docker /app/ prefix with actual project root
-        if img_path.startswith("/app/"):
-            new_path = img_path.replace("/app/", project_root + "/", 1)
-            # Normalize for current OS
-            ann["image_path"] = str(Path(new_path))
+        # Paths cached on another machine (Windows checkout or /app in Docker)
+        ann["image_path"] = resolve_project_path(img_path)
         remapped.append(ann)
     return remapped
 

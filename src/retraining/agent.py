@@ -31,6 +31,7 @@ from src.utils.metrics import MetricsTracker
 from src.retraining.tools.dataset_validator import validate_yolo_dataset
 from src.retraining.tools.dvc_version import version_dataset
 from src.retraining.tools.train_yolo import train_yolo
+from src.utils import resolve_project_path
 from src.retraining.tools.upsample import load_settings, remove_augmented, upsample_dataset
 from src.retraining.tools.mlflow_deploy import deploy_model
 from src.retraining.llm_advisor import get_training_recommendation, collect_dataset_metadata
@@ -335,7 +336,7 @@ def train_node(state: dict) -> dict:
 
     try:
         result = train_yolo(
-            model_path=state.get("base_model_path"),
+            model_path=resolve_project_path(state.get("base_model_path")) or None,
             epochs=epochs,
             imgsz=imgsz,
             batch=batch,
