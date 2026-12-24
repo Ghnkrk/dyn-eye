@@ -14,7 +14,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent.parent))
 import config as cfg
-from src.utils import get_logger, list_images
+from src.utils import get_logger, list_images, resolve_project_path
 
 log = get_logger("crop_extraction")
 
@@ -46,7 +46,7 @@ def crop_extraction_node(state: dict) -> dict:
     crop_idx = 0
 
     for ann in annotations:
-        img_path = ann.get("image_path", "")
+        img_path = resolve_project_path(ann.get("image_path", ""))
         findings = ann.get("findings", [])
 
         if not findings or not Path(img_path).exists():

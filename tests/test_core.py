@@ -196,6 +196,38 @@ def test_replay_adds_known_classes_without_overriding_new_labels(sandbox):
     assert r["total_mapped"] == 6  # replay is not counted as new labels
 
 
+def test_external_dataset_is_remapped_by_name_and_keeps_its_split(sandbox):
+    import yaml
+    from src.pipeline.orchestrator import AnnotationMapper
+
+    _make_clusters(sandbox, n=6)
+    ext = sandbox.EXTERNAL_DATASETS_DIR / "rf"
+    # External order differs from ours, and "crease" is a class we don't have yet
+    (ext / "data.yaml").parent.mkdir(parents=True, exist_ok=True)
+    (ext / "data.yaml").write_text(yaml.dump({"names": ["crease", "scratch", "rust"], "nc": 3}))
+    for split, stem, cls in (("train", "rf_a_aug1", 0), ("train", "rf_b", 2), ("valid", "rf_c", 1)):
+        (ext / split / "images").mkdir(parents=True, exist_ok=True)
+        (ext / split / "labels").mkdir(parents=True, exist_ok=True)
+        (ext / split / "images" / f"{stem}.jpg").write_bytes(b"x")
+        (ext / split / "labels" / f"{stem}.txt").write_text(f"{cls} 0.5 0.5 0.1 0.1\n")
+    (ext / "test" / "images").mkdir(parents=True)
+    (ext / "test" / "images" / "rf_t.jpg").write_bytes(b"x")
+
+    r = AnnotationMapper().map_cluster_labels_to_yolo({"c_000": "scratch"}, ["rust"])
+
+    y = yaml.safe_load((sandbox.YOLO_DATASET_DIR / "data.yaml").read_text())
+    assert y["names"] == ["rust", "scratch", "crease"]
+    assert r["external_images"] == 3
+    yolo = sandbox.YOLO_DATASET_DIR
+    assert (yolo / "labels" / "train" / "rf_a_aug1.txt").read_text().startswith("2 ")  # crease
+    assert (yolo / "labels" / "train" / "rf_b.txt").read_text().startswith("0 ")  # rust
+    assert (yolo / "labels" / "val" / "rf_c.txt").read_text().startswith("1 ")  # scratch, kept in val
+    assert not (yolo / "images" / "val" / "rf_a_aug1.jpg").exists()  # augmented copy never in val
+    assert not list(yolo.rglob("rf_t*"))  # external test split left out
+    sources = json.loads((yolo / "sources.json").read_text())
+    assert sources["rf_b"] == "external:rf" and sources["im0"] == "cluster"
+
+
 # ── orchestrator state ───────────────────────────────────────
 
 def test_signature_changes_only_when_state_changes():
@@ -216,3 +248,22 @@ def test_llm_parse_json_handles_reasoning_and_fences():
     assert parse_json('Sure! {"a": 1} hope that helps') == {"a": 1}
     with pytest.raises(Exception):
         parse_json("no json here")
+
+
+# ── paths stored on another machine (Windows checkout <-> Docker /app) ──
+
+def test_resolve_project_path_reanchors_foreign_paths(tmp_path, monkeypatch):
+    import config as cfg
+    from src.utils import resolve_project_path
+
+    monkeypatch.setattr(cfg, "PROJECT_ROOT", tmp_path)
+    model = tmp_path / "models" / "versions" / "best_v2.pt"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"x")
+
+    assert resolve_project_path(r"C:\Users\me\dyn-eye\models\versions\best_v2.pt") == str(model)
+    assert resolve_project_path("/app/models/versions/best_v2.pt") == str(model)
+    assert resolve_project_path(str(model)) == str(model)                      # already valid
+    assert resolve_project_path("/app/data/input_images/a.jpg") == str(tmp_path / "data" / "input_images" / "a.jpg")
+    assert resolve_project_path("/elsewhere/file.txt") == "/elsewhere/file.txt"  # no anchor: unchanged
+    assert resolve_project_path(None) == "" and resolve_project_path("") == ""

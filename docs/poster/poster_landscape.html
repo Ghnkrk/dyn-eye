@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DYN-EYE Poster</title>
+<style>
+  @page { size: 841mm 594mm; margin: 0; }
+  :root {
+    --navy: #0b2559; --blue: #1d4ed8; --sky: #3b82f6; --pale: #eef4ff; --line: #c7d7f5;
+    --ink: #0f172a; --quiet: #475569;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  body { width: 841mm; height: 594mm; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif; color: var(--ink);
+         font-size: 26.2pt; line-height: 1.3; display: flex; flex-direction: column;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  header { background: linear-gradient(100deg, var(--navy) 0%, #12357f 55%, var(--blue) 100%); color: #fff;
+           padding: 9mm 16mm 8mm; display: flex; align-items: center; justify-content: space-between; gap: 12mm; }
+  .brand { display: flex; flex-direction: column; gap: 2mm; min-width: 0; }
+  .tag { font-size: 23.6pt; letter-spacing: 0.25em; text-transform: uppercase; color: #93c5fd; font-weight: 600; }
+  h1 { font-size: 67.6pt; line-height: 1.1; margin: 0; font-weight: 700; }
+  h1 span { color: #93c5fd; }
+  .team { text-align: right; flex: 0 0 auto; }
+  .team .label { font-size: 21.9pt; letter-spacing: 0.2em; text-transform: uppercase; color: #93c5fd; font-weight: 600; margin-bottom: 1.5mm; }
+  .team p { margin: 0; font-size: 32.1pt; font-weight: 600; line-height: 1.35; }
+  .team p small { font-weight: 400; color: #bfdbfe; font-size: 25.3pt; }
+
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.05fr 1.15fr 1fr; gap: 8mm; padding: 9mm 14mm 6mm; }
+  .col { display: flex; flex-direction: column; gap: 6mm; min-width: 0; min-height: 0; }
+  section { background: var(--pale); border-radius: 4mm; padding: 4.5mm 5mm 4.5mm; border-top: 1.6mm solid var(--blue); }
+  section h2 { font-size: 33.8pt; margin: 0 0 2.5mm; color: var(--navy); display: flex; align-items: center; gap: 3mm; }
+  section h2 i { font-style: normal; background: var(--blue); color: #fff; border-radius: 50%; width: 13mm; height: 13mm;
+                 display: inline-flex; align-items: center; justify-content: center; font-size: 23.6pt; flex: 0 0 auto; }
+  section p { margin: 0 0 2mm; }
+  ul, ol { margin: 0; padding-left: 6.5mm; }
+  li { margin-bottom: 1.4mm; }
+  li::marker { color: var(--blue); font-weight: 700; }
+  b { color: var(--blue); }
+  figure { margin: 0; background: #fff; border-radius: 3mm; padding: 2mm; border: 0.3mm solid var(--line); }
+  figure img { width: 100%; display: block; }
+  figcaption { font-size: 19.5pt; color: var(--quiet); margin-top: 1.5mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 23.6pt; margin: 1mm 0 3mm; background: #fff; border-radius: 3mm; overflow: hidden; }
+  th, td { padding: 1.6mm 2.5mm; text-align: left; border-bottom: 0.3mm solid var(--line); }
+  th { background: var(--blue); color: #fff; font-weight: 600; }
+  .n { text-align: right; white-space: nowrap; }
+  td.n b { font-size: 27.1pt; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5mm; margin-bottom: 3mm; }
+  .stat { background: #fff; border-radius: 3mm; border: 0.3mm solid var(--line); padding: 2.5mm 2mm; text-align: center; }
+  .stat strong { display: block; font-size: 44.0pt; color: var(--blue); line-height: 1.05; }
+  .stat span { font-size: 19.5pt; color: var(--quiet); }
+  .flow { display: flex; align-items: center; gap: 1mm; margin: 1mm 0 3mm; }
+  .flow div { flex: 1; text-align: center; background: #fff; border-radius: 2.5mm; border: 0.3mm solid var(--line); padding: 2mm 0.5mm; min-width: 0; }
+  .flow strong { display: block; font-size: 33.8pt; color: var(--blue); line-height: 1.05; }
+  .flow span { font-size: 17.8pt; color: var(--quiet); }
+  .flow em { font-style: normal; color: var(--sky); font-weight: 700; font-size: 23.6pt; }
+  .note { font-size: 21.1pt; color: var(--quiet); }
+  .grow { flex: 1; }
+
+  footer { background: var(--navy); color: #cbd5e1; font-size: 23.6pt; padding: 3.5mm 14mm; display: flex; justify-content: space-between; gap: 8mm; }
+  footer b { color: #93c5fd; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="tag">Final Year Project · 2026</div>
+    <h1><span>DYN-EYE:</span> A Human-in-the-Loop MLOps Framework for<br>Discovering and Learning Unknown Steel Surface Defects</h1>
+  </div>
+  <div class="team">
+    <div class="label">Team</div>
+    <p>Ahamed Rilwan <small>23BEE008</small></p>
+    <p>Hariram Suresh <small>23BCS052</small></p>
+    <p>Guhankarthik <small>23BEE038</small></p>
+  </div>
+</header>
+
+<main>
+<div class="col">
+  <section>
+    <h2><i>1</i>Motivation</h2>
+    <ul>
+      <li>Defect detectors only know the classes they were trained on.</li>
+      <li>New defect types from new rolls, tool wear or process changes are <b>missed</b> or mislabelled.</li>
+      <li>Collecting and hand-boxing new examples is slow and costly.</li>
+    </ul>
+  </section>
+  <section>
+    <h2><i>2</i>Objectives</h2>
+    <ul>
+      <li>Separate known images from unknown ones.</li>
+      <li>Find and box defects in unknown images automatically.</li>
+      <li>Group new defects so a person labels a <b>whole cluster</b> at once.</li>
+      <li>Retrain, version and deploy safely and reproducibly.</li>
+      <li>Alert the operator whenever a decision is needed.</li>
+    </ul>
+  </section>
+  <section class="grow">
+    <h2><i>3</i>System Architecture</h2>
+    <figure>
+      <img src="image1.png" alt="DYN-EYE architecture">
+      <figcaption>Fig. 1. Discovery pipeline and retraining agent (LangGraph), operator curation between them, and the model registry closing the loop.</figcaption>
+    </figure>
+  </section>
+</div>
+
+<div class="col">
+  <section>
+    <h2><i>4</i>Discovery Pipeline</h2>
+    <ol>
+      <li><b>YOLO routing</b> (YOLO11-L): <i>known</i> if a known class scores ≥ 0.3; known images kept for replay.</li>
+      <li><b>VLM localisation</b> (Gemma): boxes every anomaly in unknown images; cached per image.</li>
+      <li><b>Embedding</b>: each crop → DINOv2 ViT-S/14, 384-d vector.</li>
+      <li><b>Novelty filter</b>: FAISS nearest neighbour vs. known crops; distance &gt; 0.35 = novel.</li>
+      <li><b>Clustering</b>: UMAP (10-d) + HDBSCAN (min size 3); fingerprints keep names across runs.</li>
+      <li><b>Human curation</b>: name, merge, move or drop clusters in the dashboard.</li>
+    </ol>
+  </section>
+  <section class="grow">
+    <h2><i>5</i>Retraining Agent</h2>
+    <ol>
+      <li><b>Export</b>: named clusters → full-image YOLO labels, plus replay (≤ 150 known images) and external labelled data merged by class name.</li>
+      <li><b>Validate</b> and <b>version</b> the dataset with DVC.</li>
+      <li><b>LLM advisor</b> proposes hyperparameters and whether to upsample.</li>
+      <li><b>Upsampling</b>: minority classes (≤ ½ of the largest) raised to 50% of it, max 3×, with flips, 180° rotation and lighting changes; reviewed first.</li>
+      <li><b>Fine-tune</b> YOLO from the deployed weights.</li>
+      <li><b>Register and deploy</b> if mAP50 clears the gate; new classes become known.</li>
+    </ol>
+  </section>
+</div>
+
+<div class="col">
+  <section>
+    <h2><i>6</i>Results on GC10-DET</h2>
+    <div class="stats">
+      <div class="stat"><strong>0 → 49</strong><span>correct of 100<br>at confidence 0.3</span></div>
+      <div class="stat"><strong>30 / 75</strong><span>images never used<br>in training</span></div>
+      <div class="stat"><strong>17 / 19</strong><span>unseen waist-folding<br>images found</span></div>
+    </div>
+    <table>
+      <tr><th>Model · test images</th><th class="n">Conf 0.3</th><th class="n">Conf 0.1</th></tr>
+      <tr><td>Baseline (6 classes) · all 100</td><td class="n">0</td><td class="n">0</td></tr>
+      <tr><td>Fine-tuned · all 100</td><td class="n"><b>49</b></td><td class="n"><b>67</b></td></tr>
+      <tr><td>Fine-tuned · 75 unseen</td><td class="n"><b>30</b></td><td class="n"><b>45</b></td></tr>
+    </table>
+    <figure>
+      <img src="image2.png" alt="Correct detections per class">
+      <figcaption>Fig. 2. Correct detections per class (dark: confidence 0.3, light: 0.1). Validation mAP50 0.185, precision 0.598, recall 0.293.</figcaption>
+    </figure>
+  </section>
+  <section class="grow">
+    <h2><i>7</i>One Discovery Run</h2>
+    <div class="flow">
+      <div><strong>100</strong><span>images</span></div><em>›</em>
+      <div><strong>70</strong><span>unknown</span></div><em>›</em>
+      <div><strong>122</strong><span>crops</span></div><em>›</em>
+      <div><strong>100</strong><span>novel</span></div><em>›</em>
+      <div><strong>3</strong><span>clusters</span></div><em>›</em>
+      <div><strong>2</strong><span>named</span></div>
+    </div>
+    <p>Named <b>rolled pit</b> (52 crops) and <b>waist folding</b> (12): 2 names instead of 64 hand-drawn boxes.</p>
+    <p class="note">VLM step: 36 min 51 s of the 37-min run; all other steps under 10 s.</p>
+  </section>
+</div>
+
+<div class="col">
+  <section>
+    <h2><i>8</i>Dataset &amp; Setup</h2>
+    <ul>
+      <li><b>Baseline knew 6 classes</b>; rolled pit, crease and waist folding were unknown.</li>
+      <li><b>Test set</b>: 100 images, 30 known-class / 70 unknown-class.</li>
+      <li><b>External</b>: 228 labelled images − 69 test overlaps → 115 / 26 / 18 split, ×3 augmented.</li>
+      <li><b>Training</b>: 60 epochs, 640 px, batch 16, AdamW; RTX 5070 Ti, ~9 min.</li>
+    </ul>
+  </section>
+  <section>
+    <h2><i>9</i>The Dashboard</h2>
+    <ul>
+      <li><b>Overview</b>: live Airflow-style pipeline graph.</li>
+      <li><b>Clusters</b>: review, name, merge, drop.</li>
+      <li><b>Upsampling</b>: originals beside augmented copies.</li>
+      <li><b>Models</b>: deploy, rollback, delete.</li>
+      <li><b>Inference</b>: baseline vs. fine-tuned.</li>
+      <li><b>Alerts</b> whenever human input is needed.</li>
+    </ul>
+  </section>
+  <section>
+    <h2><i>10</i>Findings &amp; Limits</h2>
+    <ul>
+      <li>Accuracy follows data volume: classes with 3–9 boxes stay hard.</li>
+      <li>Crease is often confused with rolled pit.</li>
+      <li>Small test set, image-level metric, one round.</li>
+    </ul>
+  </section>
+  <section class="grow">
+    <h2><i>11</i>Future Work</h2>
+    <ul>
+      <li>Fully held-out test set with box-level mAP.</li>
+      <li>Several discovery rounds over time.</li>
+      <li>Local detector instead of the API VLM.</li>
+    </ul>
+  </section>
+</div>
+</main>
+
+<footer>
+  <span><b>Tech stack:</b> Python · FastAPI · Next.js · LangGraph · YOLO11 · DINOv2 · FAISS · UMAP · HDBSCAN · DVC · MLflow · Gemma VLM</span>
+  <span>Dataset: GC10-DET</span>
+</footer>
+<script>
+  // Overflow self-check: any column whose content is taller than its box gets reported in the title
+  window.addEventListener('load', () => {
+    const bad = [...document.querySelectorAll('.col')].map((c, i) => [i + 1, c.scrollHeight - c.clientHeight]).filter(([, d]) => d > 1);
+    document.title = bad.length ? 'OVERFLOW ' + JSON.stringify(bad) : 'FITS';
+  });
+</script>
+</body>
+</html>

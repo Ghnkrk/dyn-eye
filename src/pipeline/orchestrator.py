@@ -24,7 +24,7 @@ from typing import Any
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import config as cfg
-from src.utils import get_logger, save_json, load_json, LogStream
+from src.utils import get_logger, save_json, load_json, LogStream, resolve_project_path
 from src.utils.io_helpers import list_images
 from src.utils.llm import chat_json
 
@@ -150,7 +150,7 @@ class AnnotationMapper:
         for rec in candidates:
             if added >= cfg.REPLAY_MAX_IMAGES:
                 break
-            src = Path(rec["image_path"])
+            src = Path(resolve_project_path(rec["image_path"]))
             if not src.exists():
                 fallback = cfg.INPUT_IMAGES_DIR / src.name
                 if not fallback.exists():
@@ -166,10 +166,59 @@ class AnnotationMapper:
                 cx, cy, w, h = d["bbox_xywhn"]
                 lines.append(f"{idx} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
             if lines:
-                samples[src.stem] = {"src": src, "lines": lines}
+                samples[src.stem] = {"src": src, "lines": lines, "source": "replay"}
                 added += 1
         if added:
             log.info(f"Replay: added {added} known-class images as pseudo-labelled samples")
+        return added
+
+    @staticmethod
+    def _add_external_samples(
+        samples: dict[str, dict], label_names: list[str], label_to_idx: dict[str, int]
+    ) -> int:
+        """
+        Add externally labelled YOLO datasets (e.g. Roboflow exports) from
+        cfg.EXTERNAL_DATASETS_DIR/<name>/ with their own data.yaml.
+
+        Class ids are remapped by name on every export, so they stay correct
+        however the dataset's class order changes; unseen names are appended.
+        Each sample keeps its source split (train→train, valid→val; test is
+        left out), so augmented copies never end up in validation.
+        """
+        import yaml
+
+        root = cfg.EXTERNAL_DATASETS_DIR
+        if not root.exists():
+            return 0
+        added = 0
+        for ds in sorted(p for p in root.iterdir() if (p / "data.yaml").exists()):
+            names = (yaml.safe_load((ds / "data.yaml").read_text(encoding="utf-8")) or {}).get("names", [])
+            if isinstance(names, dict):
+                names = [names[k] for k in sorted(names)]
+            for src_split, dst_split in (("train", "train"), ("valid", "val")):
+                img_dir, lbl_dir = ds / src_split / "images", ds / src_split / "labels"
+                if not img_dir.exists():
+                    continue
+                for img in list_images(img_dir):
+                    lbl = lbl_dir / f"{img.stem}.txt"
+                    if not lbl.exists() or img.stem in samples:
+                        continue
+                    lines = []
+                    for raw in lbl.read_text(encoding="utf-8").splitlines():
+                        parts = raw.split()
+                        if len(parts) != 5 or int(parts[0]) >= len(names):
+                            continue
+                        name = names[int(parts[0])]
+                        if name not in label_to_idx:
+                            label_names.append(name)
+                            label_to_idx[name] = len(label_names) - 1
+                        lines.append(" ".join([str(label_to_idx[name])] + parts[1:]))
+                    if lines:
+                        samples[img.stem] = {"src": img, "lines": lines, "split": dst_split,
+                                             "source": f"external:{ds.name}"}
+                        added += 1
+        if added:
+            log.info(f"External datasets: added {added} labelled images from {root}")
         return added
 
     def map_cluster_labels_to_yolo(
@@ -225,7 +274,7 @@ class AnnotationMapper:
                 if not source_image or not bbox:
                     continue
 
-                src_img = Path(source_image)
+                src_img = Path(resolve_project_path(source_image))
                 if not src_img.exists():
                     # Fallback to the current project input images directory
                     fallback_img = cfg.INPUT_IMAGES_DIR / src_img.name
@@ -235,25 +284,28 @@ class AnnotationMapper:
                     continue
 
                 line = f"{label_idx} {bbox[0]:.6f} {bbox[1]:.6f} {bbox[2]:.6f} {bbox[3]:.6f}"
-                entry = samples.setdefault(src_img.stem, {"src": src_img, "lines": []})
+                entry = samples.setdefault(src_img.stem, {"src": src_img, "lines": [], "source": "cluster"})
                 if line not in entry["lines"]:
                     entry["lines"].append(line)
                     total_mapped += 1
 
         # ── Replay: known images + current-model detections as pseudo-labels ──
         replay_images = self._add_replay_samples(samples, label_to_idx)
+        external_images = self._add_external_samples(samples, label_names, label_to_idx)
 
         # ── Pass 2: deterministic train/val split (~20% val) ──
         # Hash-based so an image keeps its split as the dataset grows.
+        # External samples keep the split they came with.
         def _bucket(stem: str) -> int:
             return int(hashlib.md5(stem.encode()).hexdigest(), 16) % 5
 
-        stems = sorted(samples)
+        stems = sorted(s for s, e in samples.items() if "split" not in e)
         val_stems: set[str] = set()
         if len(stems) >= 5:
             val_stems = {s for s in stems if _bucket(s) == 0}
             if not val_stems:  # guarantee a non-empty val set
                 val_stems = {min(stems, key=lambda s: hashlib.md5(s.encode()).hexdigest())}
+        val_stems |= {s for s, e in samples.items() if e.get("split") == "val"}
 
         total_images = 0
         for stem, entry in samples.items():
@@ -285,6 +337,8 @@ class AnnotationMapper:
             yaml.dump(data_yaml, default_flow_style=False),
             encoding="utf-8",
         )
+        # Where each image came from (cluster / replay / external:<dataset>), for the Upsampling viewer
+        save_json({stem: e.get("source", "cluster") for stem, e in samples.items()}, yolo_dir / "sources.json")
 
         LogStream.emit(
             f"Mapped {total_mapped} annotations across {total_images} images "
@@ -297,6 +351,7 @@ class AnnotationMapper:
             "total_mapped": total_mapped,
             "total_images": total_images,
             "replay_images": replay_images,
+            "external_images": external_images,
             "label_names": label_names,
         }
 

@@ -1,0 +1,6 @@
+outs:
+- md5: a974a60b42d2909b29cf3458160b7b1d.dir
+  size: 106169775
+  nfiles: 795
+  hash: md5
+  path: yolo_dataset

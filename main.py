@@ -5,8 +5,8 @@ Quick-start commands:
     # Run discovery pipeline CLI
     python -m src.pipeline.graph --images-dir data/input_images
 
-    # Run dashboard
-    python -m dashboard.app
+    # Run the API backend (pair with the Next.js UI in web/ — see README)
+    python -m src.api.main
 
     # Setup FAISS index
     python main.py setup-faiss
@@ -17,6 +17,7 @@ Quick-start commands:
     # Fast demo pipeline (reuse cached crops)
     python main.py discover --use-cache
 """
+import os
 import sys
 import argparse
 from pathlib import Path
@@ -30,7 +31,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Commands:
-  dashboard     Launch the monitoring dashboard (port 8501)
+  api           Launch the FastAPI backend (port 8501) — pair with `npm run dev` in web/
   discover      Run the full discovery pipeline
   retrain       Run the retraining pipeline
   setup-faiss   Build FAISS index from known defect crops
@@ -38,7 +39,7 @@ Commands:
     )
     parser.add_argument(
         "command",
-        choices=["dashboard", "discover", "retrain", "setup-faiss"],
+        choices=["api", "discover", "retrain", "setup-faiss"],
         help="Command to run",
     )
     parser.add_argument("--images-dir", default=None, help="Input images directory")
@@ -50,17 +51,18 @@ Commands:
 
     args = parser.parse_args()
 
-    if args.command == "dashboard":
+    if args.command == "api":
         import uvicorn
         import config as cfg
         port = args.port or cfg.DASHBOARD_PORT
-        print(f"[Dashboard] Starting DYN-EYE Dashboard on port {port}")
+        print(f"[API] Starting DYN-EYE API on port {port}")
         uvicorn.run(
-            "dashboard.app:app",
+            "src.api.main:app",
             host=cfg.DASHBOARD_HOST,
             port=port,
-            reload=True,
-            reload_dirs=["dashboard", "src"],
+            # Auto-reload is for local development; the Docker image sets API_RELOAD=0
+            reload=os.environ.get("API_RELOAD", "1").strip().lower() in ("1", "true", "yes"),
+            reload_dirs=["src"],
         )
 
     elif args.command == "discover":

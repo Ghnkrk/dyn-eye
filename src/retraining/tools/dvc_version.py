@@ -66,7 +66,9 @@ def version_dataset(
     dvc_dir = cfg.PROJECT_ROOT / ".dvc"
     if not dvc_dir.exists():
         log.info("Initializing DVC...")
-        rc, out, err = _run_cmd(["dvc", "init"], cwd=cwd)
+        # No git checkout (e.g. inside the Docker image) -> DVC without an SCM
+        no_scm = not (cfg.PROJECT_ROOT / ".git").exists()
+        rc, out, err = _run_cmd(["dvc", "init"] + (["--no-scm"] if no_scm else []), cwd=cwd)
         if rc != 0:
             return {
                 "success": False,
@@ -89,29 +91,32 @@ def version_dataset(
     dvc_file = f"{ds_dir}.dvc"
     log.info(f"DVC file: {dvc_file}")
 
-    # Git add
-    rc, out, err = _run_cmd(
-        ["git", "add", dvc_file, ".gitignore"],
-        cwd=cwd,
-    )
-    if rc != 0:
-        log.warning(f"git add warning: {err}")
+    if not cfg.DVC_GIT_COMMIT:
+        log.info("DVC_GIT_COMMIT is off: dataset snapshot recorded in DVC only (no git add/commit/tag)")
+    else:
+        # Git add
+        rc, out, err = _run_cmd(
+            ["git", "add", dvc_file, ".gitignore"],
+            cwd=cwd,
+        )
+        if rc != 0:
+            log.warning(f"git add warning: {err}")
 
-    # Git commit
-    rc, out, err = _run_cmd(
-        ["git", "commit", "-m", msg, "--allow-empty"],
-        cwd=cwd,
-    )
-    if rc != 0:
-        log.warning(f"git commit warning: {err}")
+        # Git commit
+        rc, out, err = _run_cmd(
+            ["git", "commit", "-m", msg, "--allow-empty"],
+            cwd=cwd,
+        )
+        if rc != 0:
+            log.warning(f"git commit warning: {err}")
 
-    # Git tag
-    rc, out, err = _run_cmd(
-        ["git", "tag", "-a", tag, "-m", msg],
-        cwd=cwd,
-    )
-    if rc != 0:
-        log.warning(f"git tag warning: {err}")
+        # Git tag
+        rc, out, err = _run_cmd(
+            ["git", "tag", "-a", tag, "-m", msg],
+            cwd=cwd,
+        )
+        if rc != 0:
+            log.warning(f"git tag warning: {err}")
 
     # Save version metadata
     version_meta = {

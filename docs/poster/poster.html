@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DYN-EYE Poster</title>
+<style>
+  @page { size: 594mm 841mm; margin: 0; }
+  :root { --blue: #1f3f8f; --ink: #1a1a1a; --quiet: #555; --rule: #c9d1e3; --tint: #f3f5fa; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  body { width: 594mm; height: 841mm; padding: 22mm 22mm 16mm; font-family: "Segoe UI", Arial, sans-serif;
+         color: var(--ink); font-size: 21pt; line-height: 1.32; display: flex; flex-direction: column; }
+  header { text-align: center; border-bottom: 3mm solid var(--blue); padding-bottom: 9mm; margin-bottom: 10mm; }
+  h1 { font-size: 54pt; line-height: 1.12; margin: 0 0 6mm; color: var(--blue); font-weight: 700; }
+  .team { font-size: 32pt; font-weight: 600; margin: 0; }
+  .sub { font-size: 22pt; color: var(--quiet); margin: 2mm 0 0; }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12mm; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 8mm; min-width: 0; }
+  section h2 { font-size: 30pt; color: #fff; background: var(--blue); margin: 0 0 4mm; padding: 2mm 5mm; font-weight: 600; }
+  section p { margin: 0 0 3mm; }
+  ul, ol { margin: 0; padding-left: 9mm; }
+  li { margin-bottom: 2mm; }
+  b { color: var(--blue); }
+  figure { margin: 0; }
+  figure img { width: 100%; display: block; border: 0.4mm solid var(--rule); }
+  figcaption { font-size: 16pt; color: var(--quiet); margin-top: 2mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 19pt; margin: 2mm 0 4mm; }
+  th, td { border-bottom: 0.4mm solid var(--rule); padding: 2mm 2.5mm; text-align: left; }
+  th { background: var(--tint); }
+  td.n, th.n { text-align: right; }
+  .flow { display: flex; align-items: stretch; gap: 1.5mm; margin: 2mm 0 3mm; }
+  .flow div { flex: 1; text-align: center; background: var(--tint); border: 0.4mm solid var(--rule); padding: 2.5mm 1mm; }
+  .flow strong { display: block; font-size: 30pt; color: var(--blue); line-height: 1.1; }
+  .flow span { font-size: 14pt; color: var(--quiet); }
+  .arrow { flex: 0 0 auto !important; background: none !important; border: none !important; align-self: center; font-size: 22pt; color: var(--quiet); padding: 0 !important; }
+  .note { font-size: 17pt; color: var(--quiet); }
+  footer { margin-top: 9mm; border-top: 1.2mm solid var(--blue); padding-top: 4mm; font-size: 19pt; text-align: center; color: var(--quiet); }
+</style>
+</head>
+<body>
+<header>
+  <h1>DYN-EYE: A Human-in-the-Loop MLOps Framework<br>for Discovering and Learning Unknown Steel Surface Defects</h1>
+  <p class="team">Ahamed Rilwan &nbsp;·&nbsp; Guhan Karthik</p>
+  <p class="sub">Final Year Project, 2026</p>
+</header>
+
+<main>
+<div class="col">
+  <section>
+    <h2>1. Motivation</h2>
+    <ul>
+      <li>Steel-surface defect detectors only know the classes they were trained on.</li>
+      <li>New defect types from new rolls, tool wear or process changes are <b>missed</b> or mislabelled as a known class.</li>
+      <li>Collecting and hand-boxing new examples is slow and expensive.</li>
+    </ul>
+    <p style="margin-top:3mm"><b>Goal:</b> turn unlabelled production images into new, named detector classes, with a person in control of the decisions that matter.</p>
+  </section>
+
+  <section>
+    <h2>2. Objectives</h2>
+    <ul>
+      <li>Separate images the detector understands from unknown ones.</li>
+      <li>Find and box defects in unknown images automatically.</li>
+      <li>Group recurring new defects so a person labels a <b>whole cluster</b>, not image by image.</li>
+      <li>Retrain, version and deploy the detector safely and reproducibly.</li>
+      <li>Tell the operator whenever a human decision is needed.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. System Architecture</h2>
+    <figure>
+      <img src="image1.png" alt="DYN-EYE architecture">
+      <figcaption>Fig. 1. Discovery pipeline and retraining agent (both LangGraph state graphs), the operator curation step between them, and the model registry that closes the loop.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>4. Discovery Pipeline</h2>
+    <ol>
+      <li><b>YOLO routing</b> (YOLO11-L): an image is <i>known</i> if a known class is found at confidence ≥ 0.3; known images are kept for replay.</li>
+      <li><b>VLM localisation</b> (Gemma): boxes every anomaly in unknown images; results cached per image.</li>
+      <li><b>Embedding</b>: each crop → DINOv2 ViT-S/14, 384-d vector.</li>
+      <li><b>Novelty filter</b>: FAISS nearest neighbour vs. known-defect crops; distance &gt; 0.35 = novel.</li>
+      <li><b>Clustering</b>: UMAP (10-d) + HDBSCAN (min size 3); fingerprints carry names across runs.</li>
+      <li><b>Human curation</b>: the operator names, merges, moves or drops clusters.</li>
+    </ol>
+  </section>
+</div>
+
+<div class="col">
+  <section>
+    <h2>5. Retraining Agent</h2>
+    <ol>
+      <li><b>Export</b>: named clusters → full-image YOLO labels, plus replay of ≤ 150 known images and external labelled data (Roboflow GC10) merged by class name.</li>
+      <li><b>Validate</b> and <b>version</b> the dataset with DVC.</li>
+      <li><b>LLM advisor</b> proposes hyperparameters and whether to upsample (rule-based fallback offline).</li>
+      <li><b>Upsampling</b>: minority classes (≤ ½ of the largest) raised to 50% of it, max 3×, with flips, 180° rotation and lighting changes; reviewed in the dashboard first.</li>
+      <li><b>Fine-tune</b> YOLO from the deployed weights.</li>
+      <li><b>Register and deploy</b> if mAP50 clears the gate; new classes become known and the FAISS index is rebuilt.</li>
+    </ol>
+  </section>
+
+
+  <section>
+    <h2>6. Results</h2>
+    <p>Images with a correct detection, out of the test set:</p>
+    <table>
+      <tr><th>Model, images</th><th class="n">Conf 0.3</th><th class="n">Conf 0.1</th></tr>
+      <tr><td>Baseline (6 classes), all 100</td><td class="n">0</td><td class="n">0</td></tr>
+      <tr><td>Fine-tuned, all 100</td><td class="n"><b>49</b></td><td class="n"><b>67</b></td></tr>
+      <tr><td>Fine-tuned, 75 never used in training</td><td class="n"><b>30</b></td><td class="n"><b>45</b></td></tr>
+    </table>
+    <figure>
+      <img src="image2.png" alt="Correct detections per class">
+      <figcaption>Fig. 2. Correct detections per class, fine-tuned model (dark: confidence 0.3, light: 0.1).</figcaption>
+    </figure>
+    <ul style="margin-top:3mm">
+      <li>New class <b>waist folding</b>: 17 of 19 unseen images detected.</li>
+      <li>Crease: 3/23 at 0.3, 12/23 at 0.1 (often called rolled pit).</li>
+      <li>Validation mAP50 0.185, precision 0.598, recall 0.293.</li>
+    </ul>
+  </section>
+</div>
+
+<div class="col">
+  <section>
+    <h2>7. Dataset &amp; Setup</h2>
+    <ul>
+      <li><b>GC10-DET</b> steel surface dataset. Baseline knew 6 classes (inclusion, oil spot, punching hole, silk spot, water spot, welding line); rolled pit, crease and waist folding were unknown.</li>
+      <li><b>Test set</b>: 100 images, 30 known-class and 70 unknown-class (crescent gap excluded).</li>
+      <li><b>External data</b>: 228 labelled images − 69 test overlaps → 115 / 26 / 18 train/val/test, training images ×3 augmented (345).</li>
+      <li><b>Training</b>: 60 epochs, 640 px, batch 16, freeze 10, AdamW lr 0.008, cosine; RTX 5070 Ti Laptop GPU, ~9 min.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>8. One Discovery Run</h2>
+    <div class="flow">
+      <div><strong>100</strong><span>images</span></div><div class="arrow">→</div>
+      <div><strong>70</strong><span>unknown</span></div><div class="arrow">→</div>
+      <div><strong>122</strong><span>crops</span></div><div class="arrow">→</div>
+      <div><strong>100</strong><span>novel</span></div><div class="arrow">→</div>
+      <div><strong>3</strong><span>clusters</span></div><div class="arrow">→</div>
+      <div><strong>2</strong><span>named</span></div>
+    </div>
+    <p>Named: <b>rolled pit</b> (52 crops) and <b>waist folding</b> (12 crops). The operator named 2 clusters instead of drawing 64 boxes.</p>
+    <p class="note">The VLM step took 36 min 51 s of the 37-minute run; every other step took under 10 s.</p>
+  </section>
+
+  <section>
+    <h2>9. The Dashboard</h2>
+    <p class="note" style="margin-bottom:2mm">Next.js + FastAPI, live over WebSocket</p>
+    <ul>
+      <li><b>Overview</b>: trigger runs; Airflow-style pipeline graph with live step status and timings.</li>
+      <li><b>Clusters</b>: review crops; name, merge, move or drop.</li>
+      <li><b>Upsampling</b>: options, class-balance preview, originals next to augmented copies.</li>
+      <li><b>FineTuning</b>: choose base model, preview the advisor.</li>
+      <li><b>Models</b>: registry with upload, deploy, rollback, delete.</li>
+      <li><b>Inference</b>: baseline vs. fine-tuned side by side.</li>
+      <li><b>Notifications</b> when human input is needed: unnamed clusters, a model awaiting deploy, failed runs.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>10. Findings &amp; Limitations</h2>
+    <ul>
+      <li>One loop took the detector from <b>0 to 49 / 100</b> correct.</li>
+      <li>Accuracy follows training-data volume: classes with 3–9 boxes stay hard; oil spot had none.</li>
+      <li>Crease and rolled pit are easily confused.</li>
+      <li>Limits: small test set, image-level metric, a single round, LLM advisor not exercised.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>11. Future Work</h2>
+    <ul>
+      <li>Fully held-out test set, box-level mAP, repeated seeds.</li>
+      <li>Several discovery rounds over time.</li>
+      <li>Local open-vocabulary detector instead of the API VLM.</li>
+      <li>Evaluate the LLM advisor against the fallback.</li>
+    </ul>
+  </section>
+</div>
+</main>
+
+<footer><b>Tech stack:</b> Python · FastAPI · Next.js · LangGraph · Ultralytics YOLO11 · DINOv2 · FAISS · UMAP · HDBSCAN · DVC · MLflow · Gemma VLM</footer>
+</body>
+</html>

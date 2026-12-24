@@ -34,6 +34,8 @@ import warnings
 from pathlib import Path
 from typing import Optional
 
+from src.utils.io_helpers import resolve_project_path
+
 import cv2
 import numpy as np
 
@@ -248,7 +250,7 @@ def compute_cds(
     zero_detection_paths: list[str] = []
     for ann in vlm_annotations:
         if not ann.get("findings") and not ann.get("error"):
-            p = ann.get("image_path", "")
+            p = resolve_project_path(ann.get("image_path", ""))
             if p and Path(p).exists():
                 zero_detection_paths.append(p)
 
@@ -464,7 +466,7 @@ def compute_bqs(
                 aspect_ok_count += 1
 
         # ── Source image dimensions (needed for ratios) ─────────
-        src_img_path = m.get("source_image", "")
+        src_img_path = resolve_project_path(m.get("source_image", ""))
         src_img = None
         if src_img_path and Path(str(src_img_path)).exists():
             src_img = cv2.imread(str(src_img_path))

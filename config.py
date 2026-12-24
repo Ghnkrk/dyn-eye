@@ -17,6 +17,9 @@ CROPS_DIR = DATA_DIR / "crops"
 CLUSTERS_DIR = DATA_DIR / "clusters"
 FAISS_INDEX_DIR = DATA_DIR / "faiss_index"
 YOLO_DATASET_DIR = DATA_DIR / "yolo_dataset"
+EXTERNAL_DATASETS_DIR = DATA_DIR / "external"  # labelled YOLO datasets merged into every fine-tune
+# Dataset versioning commits + tags the .dvc file in git; set DVC_GIT_COMMIT=0 to skip git entirely
+DVC_GIT_COMMIT = os.environ.get("DVC_GIT_COMMIT", "1").strip().lower() in ("1", "true", "yes")
 UNKNOWN_DEFECTS_JSON = DATA_DIR / "unknown_defects.json"
 KNOWN_DEFECTS_DIR = DATA_DIR / "known_defect_crops"  # For FAISS setup
 SAMPLE_RUN_DIR = DATA_DIR / "samplerun"
@@ -27,6 +30,12 @@ MODEL_VERSIONS_DIR = MODELS_DIR / "versions"
 
 LOGS_DIR = PROJECT_ROOT / "logs"
 PIPELINE_RUNS_DIR = LOGS_DIR / "pipeline_runs"
+
+# ── Dashboard read/audit database (SQLite) ──
+# Mirrors the JSON files above for querying; the JSON files remain the
+# source of truth that the pipeline/retraining code reads and writes.
+DATABASE_PATH = DATA_DIR / "dyneye.db"
+DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DATABASE_PATH}")
 
 # ============================================================
 # ENSURE DIRECTORIES EXIST
@@ -74,17 +83,9 @@ KNOWN_DEFECT_NAMES: list[str] = _load_known_names()
 # ============================================================
 # LLM / VLM SETTINGS
 # ============================================================
-<<<<<<< HEAD
 # Secrets come ONLY from the environment / .env (never hardcode defaults here).
 def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip().strip("'\" ")
-=======
-GEMINI_API_KEY = os.environ.get(
-    "GEMINI_API_KEY",
-    "AIzaSyCOTORQ_xn-j-OffOrNibKtEGEGMf7_Zm0",
-).strip("'\" ")
-os.environ["GEMINI_API_KEY"] = GEMINI_API_KEY
->>>>>>> 8131959fae1c5eaeac2a047c4d746d33d3dc573d
 
 GEMINI_API_KEY = _env("GEMINI_API_KEY")   # VLM only (Google GenAI)
 GROQ_API_KEY = _env("GROQ_API_KEY")       # every text-LLM call (Groq)
@@ -100,9 +101,9 @@ VLM_TEMPERATURE = 0.1
 # Per-image result cache: skip the VLM for images already annotated with the same prompt+model
 VLM_IMAGE_CACHE = _env("VLM_IMAGE_CACHE", "1").lower() in ("1", "true", "yes")
 VLM_IMAGE_CACHE_PATH = DATA_DIR / "vlm_image_cache.json"
-VLM_SLEEP_BETWEEN = 4.5
+VLM_SLEEP_BETWEEN = 4.5   # fixed pause after every image
 VLM_MAX_RETRIES = 5
-VLM_BACKOFF_FACTOR = 2
+VLM_RETRY_WAIT = 10       # fixed pause before each retry (no exponential backoff)
 
 # ============================================================
 # RESNET / FEATURE EXTRACTION
@@ -163,6 +164,15 @@ DASHBOARD_PORT = 8501
 # LLM TRAINING ADVISOR (model + temperature: see LLM_* above)
 # ============================================================
 LLM_MIN_CROPS_PER_CLASS = 10   # Minimum crops per class before LLM considers training
+
+# ============================================================
+# CLASS-BALANCING UPSAMPLING (opt-in stage just before training)
+# ============================================================
+UPSAMPLE_TARGET_RATIO = 0.5         # bring each minority class up to this fraction of the largest class
+UPSAMPLE_MAX_FACTOR = 3.0           # but never past N× its own original box count
+UPSAMPLE_ALLOW_ROTATE90 = False     # steel defects follow the rolling direction; flips only by default
+UPSAMPLE_SEED = 42                  # same dataset + settings → same augmented images
+UPSAMPLE_IMBALANCE_THRESHOLD = 2.0  # a class with ≤ 1/N of the largest class counts as a minority
 
 # ============================================================
 # YOLO TRAINING DEFAULTS
