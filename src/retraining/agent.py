@@ -109,7 +109,8 @@ def export_node(state: dict) -> dict:
         poller = ManifestPoller()
         named = poller.check_named_clusters()
 
-        if not named:
+        from src.pipeline import label_store
+        if not named and not label_store.load():
             error = "No named clusters found in dashboard manifest. Please name at least one cluster in the dashboard before retraining."
             if _metrics:
                 _metrics.fail_step("export_annotations", error)
@@ -124,7 +125,11 @@ def export_node(state: dict) -> dict:
         )
 
         if result.get("total_mapped", 0) == 0:
-            error = "No annotations could be mapped from the dashboard manifest."
+            waiting = result.get("waiting_classes")
+            error = (
+                f"No class has enough labels to train on yet: {label_store.describe_waiting(waiting)}" if waiting
+                else "No labels to train on: the source images of the named clusters no longer exist."
+            )
             if _metrics:
                 _metrics.fail_step("export_annotations", error)
             return {"errors": state.get("errors", []) + [error], "export_result": {}}
@@ -453,24 +458,28 @@ def deploy_node(state: dict) -> dict:
 
 
 def _promote_named_crops_to_known() -> int:
-    """Copy crops of human-named clusters into data/known_defect_crops/<defect_name>/."""
+    """
+    Copy the crops of every trained class into data/known_defect_crops/<defect_name>/.
+
+    Classes still waiting for more labels stay out: once in the known-defect
+    index, new examples of them would be filtered out as "known" and the class
+    could never grow.
+    """
     import re
     import shutil
-    from src.pipeline.orchestrator import ManifestPoller
-    from src.utils.io_helpers import list_images
+    from src.pipeline import label_store
 
     copied = 0
-    for cluster_name, defect_name in ManifestPoller().check_named_clusters().items():
-        cluster_dir = cfg.CLUSTERS_DIR / cluster_name
-        if not cluster_dir.exists():
+    waiting = label_store.waiting_classes()
+    for label in label_store.load():
+        if label["class_name"] in waiting:
             continue
-        dst_dir = cfg.KNOWN_DEFECTS_DIR / re.sub(r'[\/:*?"<>|]', "_", defect_name.strip())
+        dst_dir = cfg.KNOWN_DEFECTS_DIR / re.sub(r'[\/:*?"<>|]', "_", label["class_name"].strip())
         dst_dir.mkdir(parents=True, exist_ok=True)
-        for crop in list_images(cluster_dir):
-            dst = dst_dir / crop.name
-            if not dst.exists():
-                shutil.copy2(str(crop), str(dst))
-                copied += 1
+        crop, dst = label_store.crop_path(label), dst_dir / label["crop"]
+        if crop.exists() and not dst.exists():
+            shutil.copy2(str(crop), str(dst))
+            copied += 1
     log.info(f"Promoted {copied} named crops into the known-defect store")
     return copied
 

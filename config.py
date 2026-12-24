@@ -16,13 +16,15 @@ INPUT_IMAGES_DIR = DATA_DIR / "input_images"
 CROPS_DIR = DATA_DIR / "crops"
 CLUSTERS_DIR = DATA_DIR / "clusters"
 FAISS_INDEX_DIR = DATA_DIR / "faiss_index"
-YOLO_DATASET_DIR = DATA_DIR / "yolo_dataset"
+YOLO_DATASET_DIR = DATA_DIR / "yolo_dataset"  # rebuilt by every export; keep nothing else in it
+LABELS_DIR = DATA_DIR / "labels"  # human-named labels with their images, kept permanently (label_store.py)
 EXTERNAL_DATASETS_DIR = DATA_DIR / "external"  # labelled YOLO datasets merged into every fine-tune
 # Dataset versioning commits + tags the .dvc file in git; set DVC_GIT_COMMIT=0 to skip git entirely
 DVC_GIT_COMMIT = os.environ.get("DVC_GIT_COMMIT", "1").strip().lower() in ("1", "true", "yes")
 UNKNOWN_DEFECTS_JSON = DATA_DIR / "unknown_defects.json"
 KNOWN_DEFECTS_DIR = DATA_DIR / "known_defect_crops"  # For FAISS setup
 SAMPLE_RUN_DIR = DATA_DIR / "samplerun"
+STREAM_DIR = DATA_DIR / "stream"  # streaming intake: inbox/, queue/, known/, duplicates/, rejected/
 
 MODELS_DIR = PROJECT_ROOT / "models"
 YOLO_MODEL_PATH = MODELS_DIR / "best.pt"
@@ -64,6 +66,27 @@ KNOWN_REPLAY_JSON = DATA_DIR / "known_replay.json"
 REPLAY_MIN_CONF = 0.50        # only confident detections become pseudo-labels
 REPLAY_MAX_IMAGES = 150       # cap so replay never drowns the new classes
 KNOWN_DEFECTS_JSON = DATA_DIR / "known_defects.json"
+
+# ============================================================
+# STREAMING INTAKE (src/pipeline/stream_intake.py, stream_trigger.py)
+# ============================================================
+STREAM_POLL_SECONDS = 1.0        # how often the inbox is checked
+# Near-duplicate limit: largest mean grey-level difference in any small region.
+# Measured on the 2,300 GC10 images: re-saved copies differ by <= 1.03, the two
+# most alike DIFFERENT images by 3.45. Raising this past ~3 drops real images.
+STREAM_DUPLICATE_DIFF = 2.0
+STREAM_DUPLICATE_WINDOW = 200    # near-duplicates are looked for among the last N accepted images
+# Manual discovery also calls an image known when its FILE NAME matches a crop in
+# known_defect_crops. Off for the stream: only what the model sees counts.
+STREAM_MATCH_KNOWN_CROPS = False
+
+# Automatic discovery on the queued unknown images (each overridable via env var)
+STREAM_BATCH_SIZE = int(os.environ.get("STREAM_BATCH_SIZE", "20"))               # start at this many...
+STREAM_MAX_WAIT_MINUTES = float(os.environ.get("STREAM_MAX_WAIT_MINUTES", "30"))  # ...or when the oldest has waited this long
+STREAM_MIN_BATCH = int(os.environ.get("STREAM_MIN_BATCH", "3"))                  # but never with fewer than this
+STREAM_BATCH_MAX = int(os.environ.get("STREAM_BATCH_MAX", "40"))                 # one run takes at most this many (~32 s of VLM time each)
+STREAM_RETRY_MINUTES = float(os.environ.get("STREAM_RETRY_MINUTES", "10"))       # pause after a failed run
+STREAM_VLM_ATTEMPTS = 3          # an image the VLM fails on is queued again until it has failed this often
 
 # Dynamic — reads from data/known_defects.json at access time.
 # Populated automatically when fine-tuned models are deployed.

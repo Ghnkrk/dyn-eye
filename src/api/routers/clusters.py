@@ -19,21 +19,18 @@ router = APIRouter(prefix="/api/v2/clusters", tags=["clusters"])
 @router.get("")
 async def get_clusters():
     """
-    Current cluster information. Returns empty while pipeline is running
-    to prevent stale data display.
+    Clusters of the last discovery run, also after a backend restart. Returns
+    empty while the pipeline is running to prevent stale data display.
     """
-    status = pipeline_service.get_status()
-    if not pipeline_service.clusters_ready() or status["discovery"]["status"] != "complete":
-        return {"clusters": [], "pipeline_running": status["discovery"]["status"] == "running"}
+    if not pipeline_service.clusters_ready():
+        return {"clusters": [], "pipeline_running": pipeline_service.is_running("discovery")}
 
     try:
         manifest = cluster_service.load_and_sync_manifest()
-    except Exception:
-        manifest = {}
+    except Exception:  # no finished run to show
+        return {"clusters": [], "global_icc": 0.0, "global_silhouette": 0.0, "mean_cohesion": 0.0}
 
     clusters_dir = cfg.CLUSTERS_DIR
-    if not clusters_dir.exists():
-        return {"clusters": [], "global_icc": 0.0, "global_silhouette": 0.0, "mean_cohesion": 0.0}
 
     clusters = []
     manifest_clusters = manifest.get("clusters", {})
@@ -54,6 +51,7 @@ async def get_clusters():
                 "image_count": len(images),
                 "images": [img.name for img in images],
                 "defect_name": defect_name,
+                "suggested_name": None if defect_name else m_entry.get("suggested_name"),
                 "cohesion": cohesion_val,
             })
 

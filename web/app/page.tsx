@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { LogPanel } from "@/components/dashboard/log-panel";
 import { PipelineGraph } from "@/components/dashboard/pipeline-graph";
+import { StreamCard } from "@/components/dashboard/stream-card";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -213,6 +214,8 @@ export default function OverviewPage() {
           </CardContent>
         </Card>
       </div>
+
+      <StreamCard />
 
       <PipelineGraph />
 

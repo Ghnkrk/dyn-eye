@@ -5,10 +5,11 @@ for every pipeline step. Persists to JSON for dashboard consumption.
 import time
 import json
 import threading
-from pathlib import Path
 from datetime import datetime, timezone
 from dataclasses import dataclass, field, asdict
 from typing import Any
+
+import config as cfg
 
 
 @dataclass
@@ -37,8 +38,7 @@ class MetricsTracker:
         self.steps: dict[str, StepMetric] = {}
         self._lock = threading.RLock()
         self._persist_dir = (
-            Path(__file__).resolve().parent.parent.parent
-            / "logs" / "pipeline_runs"
+            cfg.PIPELINE_RUNS_DIR
         )
         self._persist_dir.mkdir(parents=True, exist_ok=True)
         self._timers: dict[str, float] = {}
@@ -105,13 +105,12 @@ class MetricsTracker:
 
     @classmethod
     def list_runs(cls) -> list[str]:
-        d = Path(__file__).resolve().parent.parent.parent / "logs" / "pipeline_runs"
+        d = cfg.PIPELINE_RUNS_DIR
         return sorted([f.stem for f in d.glob("*.json")], reverse=True)
 
     @classmethod
     def load_run(cls, run_id: str) -> dict:
         path = (
-            Path(__file__).resolve().parent.parent.parent
-            / "logs" / "pipeline_runs" / f"{run_id}.json"
+            cfg.PIPELINE_RUNS_DIR / f"{run_id}.json"
         )
         return json.loads(path.read_text(encoding="utf-8"))

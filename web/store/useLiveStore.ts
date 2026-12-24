@@ -54,7 +54,9 @@ export const useLiveStore = create<LiveState>((set, get) => ({
       }
 
       // Anything but a log line can change what needs the user's input
-      if (frame.topic !== "logs") queryClient.invalidateQueries({ queryKey: ["attention"] });
+      if (frame.topic !== "logs") {
+        for (const key of ["attention", "stream", "labels"]) queryClient.invalidateQueries({ queryKey: [key] });
+      }
 
       switch (frame.topic) {
         case "logs": {

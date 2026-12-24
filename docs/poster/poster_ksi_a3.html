@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DYN-EYE Poster A3</title><style>
+  @page { size: 297mm 420mm; margin: 0; }
+  :root { --navy: #003366; --navy-d: #0b2452; --gold: #ffc000; --body: #336699; --box: #d9d9d9; --ink: #111; --f: 1; --lf: 1; --c1: 1; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { width: 297mm; height: 420mm; overflow: hidden; background: var(--body); font-family: Arial, "Liberation Sans", sans-serif;
+         color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; position: relative; }
+  .hd { font-family: Calibri, Carlito, "Segoe UI", sans-serif; font-weight: 700; }
+  .top { position: absolute; left: 0; top: 0; width: 297mm; height: 48mm; display: grid; grid-template-columns: 72mm 1fr; border-bottom: 0.6mm solid #111; }
+  .logo-cell { background: var(--navy-d); display: flex; align-items: center; justify-content: center; border-right: 0.6mm solid #111; }
+  .logo-cell div { background: #fff; width: 62mm; height: 34mm; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .logo-cell img { width: 70mm; height: auto; display: block; }
+  .title-col { display: grid; grid-template-rows: 32mm 1fr; }
+  .title { background: var(--gold); display: flex; align-items: center; justify-content: center; text-align: center;
+           font-size: calc(19pt * var(--f)); line-height: 1.15; color: #0d0d0d; padding: 0 6mm; }
+  .names { background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center;
+           font-weight: 700; font-size: calc(9.6pt * var(--f)); padding: 0 3mm; }
+  .left { position: absolute; left: 0; top: 48mm; width: 72mm; bottom: 0; background: var(--navy-d); border-right: 0.6mm solid #111;
+          display: flex; flex-direction: column; padding-bottom: 4mm; overflow: hidden; }
+  .left .txt { background: var(--navy); color: #fff; margin: 1.5mm 1.5mm 0; padding: 2.5mm 3mm; font-size: calc(9.3pt * var(--f) * var(--lf)); line-height: 1.34; }
+  .left .txt.obj { background: transparent; margin-top: 0.5mm; }
+  .cols { position: absolute; left: 78mm; right: 6mm; top: 53mm; bottom: 12mm; display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .col { display: flex; flex-direction: column; gap: 2.4mm; min-height: 0; overflow: hidden; }
+  .hbar { background: var(--gold); text-align: center; font-size: calc(13pt * var(--f)); padding: 1mm 2mm; color: #0d0d0d; flex: 0 0 auto; }
+  .box { background: var(--box); padding: 2mm 2.6mm; font-size: calc(8.4pt * var(--f)); line-height: 1.3; margin-top: -2.4mm; }
+  .col .box.grow { flex: 1; }
+  .box p { margin: 0 0 1mm; }
+  .box h4 { margin: 0.8mm 0 0.5mm; font-size: calc(9pt * var(--f)); }
+  ul, ol { margin: 0; padding-left: 4.2mm; }
+  li { margin-bottom: 0.6mm; }
+  .big { font-size: calc(9.2pt * var(--f)); }
+  figure { margin: 1.2mm 0 0; background: #fff; padding: 0.8mm; }
+  figure img { width: 100%; display: block; }
+  figcaption { font-size: calc(6.6pt * var(--f)); color: #333; margin-top: 0.5mm; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2mm; margin: 0.8mm 0 1.2mm; }
+  .stat { background: var(--navy); color: #fff; text-align: center; padding: 1mm 0.4mm; }
+  .stat b { display: block; font-size: calc(13pt * var(--f)); color: var(--gold); line-height: 1.1; }
+  .stat span { font-size: calc(6.4pt * var(--f)); }
+  .refs { font-size: calc(7pt * var(--f)); line-height: 1.26; }
+  .guide { background: var(--gold); padding: 2mm 2.6mm 2mm 6mm; font-size: calc(7.8pt * var(--f)); line-height: 1.3; font-weight: 700; flex: 0 0 auto; }
+  .guide span { font-weight: 400; }
+  .c1 .box { font-size: calc(8.4pt * var(--f) * var(--c1)); }
+  .c1 .box.big { font-size: calc(9.2pt * var(--f) * var(--c1)); }
+  .left .sdg li { margin-bottom: 1.6mm; }
+  .bottom { position: absolute; left: 72mm; right: 0; bottom: 0; height: 7mm; background: var(--gold); }
+</style></head>
+<body>
+<div class="top">
+  <div class="logo-cell"><div><img src="ksi_logo.png" alt="Kumaraguru School of Innovation"></div></div>
+  <div class="title-col">
+    <div class="title hd">DYN-EYE: A Human-in-the-Loop MLOps Framework for Discovering and Learning Unknown Steel Surface Defects</div>
+    <div class="names">Ahamed Rilwan_23BEE008 &nbsp;|&nbsp; Hariram Suresh_23BCS054 &nbsp;|&nbsp; Guhankarthik_23BEE038</div>
+  </div>
+</div>
+<div class="left">
+  <div class="hbar hd">Abstract</div>
+  <div class="txt">
+    Steel-surface defect detectors only recognise the classes they were trained on, so a new defect type on the
+    production line goes unnoticed until someone collects and labels examples by hand. DYN-EYE closes this gap
+    with a human-in-the-loop MLOps loop. A YOLO detector routes each image as known or unknown. Unknown images
+    are boxed by a vision-language model, embedded with DINOv2, filtered for novelty with FAISS and grouped with
+    UMAP and HDBSCAN. An operator names the clusters in a web dashboard, and a LangGraph agent then fine-tunes,
+    versions and deploys the detector. On the GC10-DET dataset, one loop took the detector from 0 to 49 correct
+    detections on 100 test images, and found 17 of 19 unseen images of a newly discovered defect class.
+  </div>
+  <div class="hbar hd" style="margin-top:2.5mm">Objective of the Project</div>
+  <div class="txt obj">
+    <ul>
+      <li>Route each image as known or unknown with the deployed YOLO detector.</li>
+      <li>Box defects in unknown images automatically with a vision-language model.</li>
+      <li>Group novel defects so an operator labels whole clusters, not single images.</li>
+      <li>Fine-tune, version and deploy YOLO automatically, guided by an LLM advisor.</li>
+      <li>Keep a person in charge of naming and deployment, with alerts when input is needed.</li>
+    </ul>
+  </div>
+  <div class="hbar hd" style="margin-top:2.5mm">SDG/Domain</div>
+  <div class="txt obj sdg">
+    <ul>
+        <li><b>SDG 9 – Industry, Innovation and Infrastructure (Target 9.5)</b><br>Brings continuously learning AI inspection to manufacturing.</li>
+        <li><b>SDG 12 – Responsible Consumption and Production (Target 12.5)</b><br>Catching new defects early reduces scrap and rework.</li>
+        <li><b>Domain – Computer Vision, MLOps &amp; Industrial Quality Inspection</b></li>
+      </ul>
+  </div>
+</div>
+<div class="cols">
+  <div class="col c1">
+    <div class="hbar hd">Background of the Study</div>
+    <div class="box big">
+      Steel strip is inspected by cameras and object detectors such as YOLO, trained on a fixed list of defect
+      classes. In production that list is never complete: new rolls, tool wear and process changes create defect
+      types the detector has never seen. It misses them or labels them as the nearest known class. Teaching it a
+      new class means collecting images, drawing boxes by hand, retraining and redeploying, which takes weeks. This
+      project builds one loop that finds unknown defects, groups them, gets them named by a person and retrains
+      the detector automatically.
+    </div>
+    <div class="hbar hd">Existing System</div>
+    <div class="box big">
+      <ul>
+        <li>Detectors are closed-set: new defects are missed or forced into the wrong class.</li>
+        <li>New examples must be collected and boxed by hand.</li>
+        <li>Anomaly detectors flag odd images but do not name, group or box them.</li>
+        <li>Retraining and deployment are manual and hard to trace to their data.</li>
+        <li>Active learning still assumes every class is known in advance.</li>
+        <li>Nothing tells the team when a decision is waiting on them.</li>
+      </ul>
+    </div>
+    <div class="hbar hd">Design/Proposed System</div>
+    <div class="box grow">
+      DYN-EYE joins two LangGraph pipelines with a human step:
+      <ul>
+        <li><b>Discovery pipeline:</b> YOLO11 routing (confidence 0.3) → Gemma VLM boxes → DINOv2 embeddings → FAISS novelty filter (distance &gt; 0.35) → UMAP + HDBSCAN clusters.</li>
+        <li><b>Human-in-the-loop:</b> the operator names, merges or drops clusters; nothing is trained on until they do.</li>
+        <li><b>Retraining agent:</b> exports labels with replay and external data, versions it with DVC, gets hyperparameters from an LLM advisor, balances minority classes, fine-tunes YOLO.</li>
+        <li><b>Model registry:</b> deploys if mAP50 clears a gate; rollback and history.</li>
+        <li><b>Dashboard (Next.js + FastAPI):</b> live pipeline graph, cluster review, alerts. Runs in Docker on the GPU.</li>
+      </ul>
+      <figure><img src="image1.png" alt="DYN-EYE architecture"><figcaption>Fig. 1. System architecture.</figcaption></figure>
+    </div>
+  </div>
+  <div class="col">
+    <div class="hbar hd">Modules &amp; Outcomes</div>
+    <div class="box">
+      <h4 style="margin-top:0">Modules</h4>
+      <ul>
+        <li><b>Discovery:</b> routing, VLM boxing, embedding, novelty filter, clustering.</li>
+        <li><b>Curation:</b> name, merge, move or drop clusters.</li>
+        <li><b>Upsampling:</b> class balancing with originals beside augmented copies.</li>
+        <li><b>Retraining agent and model registry.</b></li>
+        <li><b>Dashboard:</b> pipeline graph, inference compare, alerts.</li>
+      </ul>
+      <h4>Outcomes (GC10-DET, 100 test images)</h4>
+      <div class="stats">
+        <div class="stat"><b>0 → 49</b><span>correct at<br>confidence 0.3</span></div>
+        <div class="stat"><b>30/75</b><span>never-seen<br>images found</span></div>
+        <div class="stat"><b>17/19</b><span>unseen waist<br>folding found</span></div>
+      </div>
+      <ul>
+        <li>The operator named 2 clusters instead of drawing 64 boxes.</li>
+        <li>Full stack runs in Docker on the GPU; 40 automated tests.</li>
+      </ul>
+      <figure><img src="image2.png" alt="Results per class"><figcaption>Fig. 2. Correct detections per class.</figcaption></figure>
+    </div>
+    <div class="hbar hd">Requirement Analysis</div>
+    <div class="box">
+      <h4>Functional</h4>
+      <ul>
+        <li>Upload images; route known / unknown</li>
+        <li>VLM boxing, clustering and cluster curation</li>
+        <li>Upsampling review; LLM-advised fine-tune and deploy</li>
+        <li>Model registry with rollback; live graph and alerts</li>
+      </ul>
+      <h4>Non-Functional</h4>
+      <ul>
+        <li>GPU acceleration; reproducible runs (DVC, MLflow, fixed seeds)</li>
+        <li>Human approval before naming and deployment; portable via Docker</li>
+      </ul>
+      <p style="margin-top:0.1in"><b>Tools:</b> Python, FastAPI, Next.js, LangGraph, YOLO11, DINOv2, FAISS, HDBSCAN, DVC, MLflow, Docker</p>
+    </div>
+    <div class="hbar hd">Future Work</div>
+    <div class="box">
+      <ul>
+        <li>Fully held-out test set with box-level mAP and repeated runs.</li>
+        <li>Several discovery rounds over time on live line data.</li>
+        <li>Local open-vocabulary detector instead of the API VLM.</li>
+        <li>Evaluate the LLM advisor; CI and cloud deployment.</li>
+      </ul>
+    </div>
+    <div class="hbar hd">References</div>
+    <div class="box refs grow">
+      <ol>
+        <li>Lv, X., et al. (2020). Deep metallic surface defect detection: The new benchmark and detection network. <i>Sensors</i>, 20(6), 1562.</li>
+        <li>Oquab, M., et al. (2024). DINOv2: Learning robust visual features without supervision. <i>Trans. Machine Learning Research</i>.</li>
+        <li>Campello, R. J. G. B., Moulavi, D., &amp; Sander, J. (2013). Density-based clustering based on hierarchical density estimates. <i>PAKDD</i>.</li>
+        <li>Johnson, J., Douze, M., &amp; Jégou, H. (2021). Billion-scale similarity search with GPUs. <i>IEEE Trans. Big Data</i>, 7(3), 535–547.</li>
+        <li>Kreuzberger, D., Kühl, N., &amp; Hirschl, S. (2023). Machine learning operations (MLOps): Overview, definition, and architecture. <i>IEEE Access</i>, 11.</li>
+      </ol>
+    </div>
+    <div class="guide">Mentor:<br><span>Ms. R. Nivetha<br>Assistant Professor I<br>Kumaraguru College of Technology</span></div>
+  </div>
+</div>
+<div class="bottom"></div>
+<script>
+  const f = Number(new URLSearchParams(location.search).get('f') || 1.15);
+  document.documentElement.style.setProperty('--f', f);
+  const q = new URLSearchParams(location.search);
+  document.documentElement.style.setProperty('--lf', Number(q.get('lf') || 1.12));
+  document.documentElement.style.setProperty('--c1', Number(q.get('c1') || 1.2));
+  window.addEventListener('load', () => {
+    const els = [...document.querySelectorAll('.col, .left')];
+    const bad = els.map((c, i) => [i, c.scrollHeight - c.clientHeight]).filter(x => x[1] > 1);
+    const L = document.querySelector('.left'); const gap = L.getBoundingClientRect().bottom - L.lastElementChild.getBoundingClientRect().bottom;
+    const c1 = document.querySelector('.c1 figure'); const g1 = c1.parentElement.getBoundingClientRect().bottom - c1.getBoundingClientRect().bottom;
+    document.title = (bad.length ? 'OVERFLOW ' + JSON.stringify(bad) : 'FITS') + ' leftgap=' + Math.round(gap) + ' c1gap=' + Math.round(g1);
+  });
+</script>
+</body></html>

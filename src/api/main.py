@@ -15,7 +15,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routers import attention, clusters, faiss, images, inference, logs, models, pipeline, system, upsampling, vlm
+import config as cfg
+from src.api.routers import attention, clusters, faiss, images, inference, labels, logs, models, pipeline, stream, system, upsampling, vlm
+from src.api.services import stream_service
 from src.api.services.ws_manager import ws_manager
 from src.db.session import get_session, init_db
 from src.db import sync as db_sync
@@ -34,8 +36,15 @@ async def lifespan(_: FastAPI):
     ws_manager.bind_loop(loop)
     LogStream.subscribe(lambda event: ws_manager.broadcast_threadsafe("logs", "log", event))
 
+    if cfg.STREAM_DIR.exists():
+        try:
+            stream_service.trigger.recover()
+        except OSError as e:  # tried again when the stream starts; not worth refusing to start for
+            log.warning(f"Could not check for an interrupted stream batch: {e}")
+
     log.info("DYN-EYE API started: DB synced, WebSocket manager bound to event loop")
     yield
+    stream_service.intake.stop()
 
 
 app = FastAPI(
@@ -66,6 +75,8 @@ app.include_router(inference.router)
 app.include_router(logs.router)
 app.include_router(upsampling.router)
 app.include_router(attention.router)
+app.include_router(stream.router)
+app.include_router(labels.router)
 
 
 @app.get("/")
@@ -76,6 +87,5 @@ async def root():
 if __name__ == "__main__":
     import uvicorn
 
-    import config as cfg
 
     uvicorn.run("src.api.main:app", host=cfg.DASHBOARD_HOST, port=cfg.DASHBOARD_PORT, reload=True)

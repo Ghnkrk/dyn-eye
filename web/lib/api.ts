@@ -9,12 +9,14 @@ import type {
   ClustersResponse,
   DeploymentEvent,
   InferenceCompareResponse,
+  KeptLabelsResponse,
   ModelVersion,
   ModelVersionsResponse,
   PipelineGraph,
   PipelineStatus,
   RunDetail,
   RunSummary,
+  StreamStatus,
   SystemConfig,
   UpsamplingGroups,
   UpsamplingResult,
@@ -142,6 +144,25 @@ export const modelsApi = {
   },
   remove: (versionId: string) =>
     request<{ success: boolean; error?: string }>(`/models/${encodeURIComponent(versionId)}`, { method: "DELETE" }),
+};
+
+// ── Image stream ──────────────────────────────────────────────
+
+export const streamApi = {
+  status: () => request<StreamStatus>("/stream/status"),
+  start: () => postJson<{ message: string }>("/stream/start"),
+  stop: () => postJson<{ message: string }>("/stream/stop"),
+  startOver: () => postJson<{ message: string }>("/stream/start-over"),
+  releaseClusters: () => postJson<{ message: string }>("/stream/release-clusters"),
+};
+
+// ── Kept labels ───────────────────────────────────────────────
+
+export const labelsApi = {
+  list: () => request<KeptLabelsResponse>("/labels"),
+  rename: (name: string, newName: string) =>
+    postJson<{ changed: number }>(`/labels/${encodeURIComponent(name)}/rename`, { new_name: newName }),
+  forget: (name: string) => request<{ changed: number }>(`/labels/${encodeURIComponent(name)}`, { method: "DELETE" }),
 };
 
 // ── Attention ─────────────────────────────────────────────────

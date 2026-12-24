@@ -287,6 +287,8 @@ The folder name becomes the defect class label. The FAISS index is built automat
 | `FAISS_NOVELTY_THRESHOLD` | `0.35` | L2 distance above which a crop is flagged as novel |
 | `HDBSCAN_MIN_CLUSTER_SIZE` | `4` | Min crops required to form a cluster |
 | `HDBSCAN_MIN_SAMPLES` | `2` | HDBSCAN core-point density parameter |
+| `STREAM_BATCH_SIZE` | `20` | Unknown images that start a discovery run from the stream (env-overridable) |
+| `STREAM_MAX_WAIT_MINUTES` / `STREAM_MIN_BATCH` | `30` / `3` | A smaller batch starts after this wait, if at least this many images are queued (env-overridable) |
 | `VLM_SLEEP_BETWEEN` | `4.5` | Minimum sleep (seconds) between Gemma VLM API calls |
 | `VLM_MAX_RETRIES` | `5` | Max retry attempts per VLM call |
 | `YOLO_TRAIN_EPOCHS` | `1` | Default training epochs (overridable via dashboard) |
@@ -330,6 +332,16 @@ Starts the API on `:8501` and the dashboard on `:3000`, wired together over the 
 ```bash
 uv run python main.py discover
 ```
+
+### Image Stream (continuous intake)
+
+Click **Start stream** on the Overview page, then copy images into `data/stream/inbox`, or feed them like a camera:
+
+```bash
+uv run python scripts/feed_stream.py path/to/images --interval 3
+```
+
+Each image is filtered by the deployed model as it arrives. Unknown ones queue up, and discovery starts by itself at `STREAM_BATCH_SIZE` images. The next batch waits until the new clusters have names. Named labels are kept permanently in `data/labels` and used by every fine-tune.
 
 ### Fast Demo / Cache Mode
 

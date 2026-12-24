@@ -18,6 +18,7 @@ class PipelineState(TypedDict, total=False):
 
     # ── Pipeline Mode ────────────────────────────────────────
     use_cache: bool                      # If True, skip YOLO/VLM/Crop and reuse existing data
+    pre_routed: bool                     # If True, every image is already known to be unknown (stream batches)
 
     # ── Node 1: YOLO Inference ───────────────────────────────
     # Input: user-provided at graph invocation

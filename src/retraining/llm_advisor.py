@@ -28,37 +28,16 @@ log = get_logger("llm_advisor")
 
 def collect_dataset_metadata() -> dict:
     """
-    Scan the named clusters directory and build metadata
-    that the LLM needs to make training decisions.
+    Count the human labels a fine-tune would train on, and build the metadata
+    that the LLM needs to make training decisions. Classes that are still too
+    small are listed under "waiting_classes" and do not hold the others back.
     """
-    clusters_dir = cfg.CLUSTERS_DIR
-    manifest_path = clusters_dir / "cluster_manifest.json"
+    from src.pipeline import label_store
 
-    classes: dict[str, int] = {}
-    total_crops = 0
-
-    # Read from manifest if available
-    if manifest_path.exists():
-        try:
-            data = json.loads(manifest_path.read_text(encoding="utf-8"))
-            for cluster_name, entry in data.get("clusters", {}).items():
-                defect_name = entry.get("defect_name")
-                crop_count = entry.get("crop_count", len(entry.get("crops", [])))
-                if defect_name:
-                    classes[defect_name] = classes.get(defect_name, 0) + crop_count
-                    total_crops += crop_count
-        except Exception as e:
-            log.warning(f"Failed to read manifest: {e}")
-
-    # Fallback: count from filesystem
-    if not classes and clusters_dir.exists():
-        from src.utils.io_helpers import list_images
-        for d in sorted(clusters_dir.iterdir()):
-            if d.is_dir() and d.name != "noise":
-                imgs = list_images(d)
-                if imgs:
-                    classes[d.name] = len(imgs)
-                    total_crops += len(imgs)
+    label_store.keep_labels()
+    waiting = label_store.waiting_classes()
+    classes = {c: n for c, n in label_store.class_counts().items() if c not in waiting}
+    total_crops = sum(classes.values())
 
     # Check existing known defects
     from src.features.known_defects_registry import get_known_defect_names
@@ -92,6 +71,7 @@ def collect_dataset_metadata() -> dict:
         "base_model_exists": cfg.YOLO_MODEL_PATH.exists(),
         "total_model_layers": total_model_layers,
         "class_balance": class_balance(classes),
+        "waiting_classes": waiting,
     }
 
 
@@ -144,7 +124,12 @@ def get_training_recommendation(metadata: dict | None = None) -> dict:
 
     # Quick sanity check before calling LLM
     if metadata["num_classes"] == 0:
-        reason_no_classes = "No named clusters found. Please name your clusters in the dashboard first."
+        from src.pipeline.label_store import describe_waiting
+        waiting = metadata.get("waiting_classes")
+        reason_no_classes = (
+            f"No class has enough labels to train on yet: {describe_waiting(waiting)}" if waiting
+            else "No named clusters found. Please name your clusters in the dashboard first."
+        )
         LogStream.emit(f"[LLM Advisor] Recommendation: should_train=False. Reason: {reason_no_classes}", level="warning", source="llm_advisor")
         return {
             "should_train": False,
@@ -242,7 +227,8 @@ def _build_prompt(metadata: dict) -> str:
 Analyze the dataset and provide training recommendations as JSON:
 
 1. `should_train` (bool): Whether there is enough data to start training. Consider:
-   - Minimum ~10 crops per class for transfer learning from a pre-trained model
+   - Minimum ~{cfg.LLM_MIN_CROPS_PER_CLASS} crops for each class that is NOT already known, for transfer learning
+     from a pre-trained model. Known classes may have fewer: their older data is replayed.
    - More data is always better, but small datasets can work with heavy augmentation
    - Class imbalance issues
 
@@ -364,13 +350,11 @@ def _heuristic_fallback(metadata: dict) -> dict:
     num_classes = metadata["num_classes"]
     min_per_class = metadata["min_crops_per_class"]
 
-    should_train = min_per_class >= cfg.LLM_MIN_CROPS_PER_CLASS and num_classes >= 1
+    # New classes below the minimum are not part of this data (see collect_dataset_metadata)
+    should_train = total >= cfg.LLM_MIN_CROPS_PER_CLASS and num_classes >= 1
 
     if not should_train:
-        reason = (
-            f"Not enough data: {min_per_class} crops in smallest class "
-            f"(need at least {cfg.LLM_MIN_CROPS_PER_CLASS})"
-        )
+        reason = f"Not enough data: {total} labels to train on (need at least {cfg.LLM_MIN_CROPS_PER_CLASS})"
     else:
         reason = (
             f"Dataset has {total} crops across {num_classes} classes "

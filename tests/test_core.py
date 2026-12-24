@@ -1,3 +1,4 @@
+from pathlib import Path
 import json
 
 import numpy as np
@@ -56,7 +57,7 @@ def test_normalize_box():
     assert _normalize_box([]) is None
 
 
-def test_manifest_prelabels_from_fingerprint_not_folder_name(sandbox):
+def test_manifest_suggests_names_from_fingerprint_not_folder_name(sandbox):
     from src.pipeline.nodes.manifest_save import _save_cluster_manifest
 
     d = sandbox.CLUSTERS_DIR / "cluster_000"
@@ -70,13 +71,15 @@ def test_manifest_prelabels_from_fingerprint_not_folder_name(sandbox):
     )
     m = json.loads((sandbox.CLUSTERS_DIR / "cluster_manifest.json").read_text())
     assert m["clusters"]["cluster_000"]["defect_name"] is None
+    assert m["clusters"]["cluster_000"]["suggested_name"] is None
     assert m["clusters"]["cluster_000"]["fingerprint_id"] == "fp1"
 
     _save_cluster_manifest(
         "r2", {0: str(d)}, [], cluster_fingerprints={0: "fp1"}, inherited_labels={0: "scratch"},
     )
     m = json.loads((sandbox.CLUSTERS_DIR / "cluster_manifest.json").read_text())
-    assert m["clusters"]["cluster_000"]["defect_name"] == "scratch"
+    assert m["clusters"]["cluster_000"]["suggested_name"] == "scratch"
+    assert m["clusters"]["cluster_000"]["defect_name"] is None  # a person has to confirm it
 
 
 # ── graph: gating + cleanup ──────────────────────────────────
@@ -139,7 +142,7 @@ def _make_clusters(sandbox, n=10, cluster="c_000"):
     cmap = {}
     for i in range(n):
         img = sandbox.INPUT_IMAGES_DIR / f"im{i}.jpg"
-        img.write_bytes(b"x")
+        img.write_bytes(f"photo {i}".encode())  # images are told apart by content
         (sandbox.CLUSTERS_DIR / cluster / f"im{i}_crop_0000.jpg").write_bytes(b"x")
         cmap[f"im{i}_crop_0000"] = {"source_image": str(img), "bbox_normalized": [.5, .5, .2, .2]}
     (sandbox.DATA_DIR / "crop_to_source.json").write_text(json.dumps(cmap))
@@ -166,19 +169,21 @@ def test_export_is_idempotent_and_splits(sandbox):
     assert y["val"] == "images/val" and y["names"] == ["rust", "scratch"] and y["nc"] == 2
 
 
-def test_tiny_dataset_validates_on_train(sandbox):
+def test_tiny_dataset_validates_on_train(sandbox, monkeypatch):
     import yaml
     from src.pipeline.orchestrator import AnnotationMapper
 
+    monkeypatch.setattr(sandbox, "LLM_MIN_CROPS_PER_CLASS", 1)
     _make_clusters(sandbox, n=3)
     AnnotationMapper().map_cluster_labels_to_yolo({"c_000": "scratch"}, ["rust"])
     y = yaml.safe_load((sandbox.YOLO_DATASET_DIR / "data.yaml").read_text())
-    assert y["val"] == "images/train"
+    assert len(_label_lines(sandbox)) == 3 and y["val"] == "images/train"
 
 
-def test_replay_adds_known_classes_without_overriding_new_labels(sandbox):
+def test_replay_adds_known_classes_without_overriding_new_labels(sandbox, monkeypatch):
     from src.pipeline.orchestrator import AnnotationMapper
 
+    monkeypatch.setattr(sandbox, "LLM_MIN_CROPS_PER_CLASS", 1)
     _make_clusters(sandbox, n=6)
     known = sandbox.INPUT_IMAGES_DIR / "known0.jpg"
     known.write_bytes(b"x")
@@ -267,3 +272,54 @@ def test_resolve_project_path_reanchors_foreign_paths(tmp_path, monkeypatch):
     assert resolve_project_path("/app/data/input_images/a.jpg") == str(tmp_path / "data" / "input_images" / "a.jpg")
     assert resolve_project_path("/elsewhere/file.txt") == "/elsewhere/file.txt"  # no anchor: unchanged
     assert resolve_project_path(None) == "" and resolve_project_path("") == ""
+
+
+# ── test isolation ───────────────────────────────────────────
+
+def test_no_test_can_reach_the_real_project_data(sandbox):
+    """A test once overwrote the deployed model: every stored path must be redirected."""
+    from src.db.session import engine
+    from src.features import known_defects_registry as kdr
+    from src.utils import get_logger
+
+    real = [name for name, value in vars(sandbox).items() if isinstance(value, Path)
+            and name != "PROJECT_ROOT" and value.is_relative_to(sandbox.PROJECT_ROOT)]
+    assert real == []
+    assert not kdr.REGISTRY_FILE.is_relative_to(sandbox.PROJECT_ROOT)
+    assert not Path(engine.url.database).is_relative_to(sandbox.PROJECT_ROOT)
+    for handler in get_logger("isolation").handlers:
+        if hasattr(handler, "baseFilename"):
+            assert not Path(handler.baseFilename).is_relative_to(sandbox.PROJECT_ROOT)
+
+
+# ── model registry ───────────────────────────────────────────
+
+def test_registry_lists_the_classes_in_the_model_file(sandbox, monkeypatch):
+    """Classes learned from external data (crease) were missing, so a rollback forgot them."""
+    from src.features import known_defects_registry as kdr
+    from src.retraining import model_registry as mr
+
+    names = [*sandbox.BASELINE_CLASSES, "crease"]
+    monkeypatch.setattr(mr, "_classes_in_weights", lambda path: names)
+    monkeypatch.setattr(mr.ModelRegistry, "_rebuild_faiss", lambda self, allowed_classes=None: {"success": True})
+    weights = sandbox.MODELS_DIR / "trained.pt"
+    weights.parent.mkdir(parents=True, exist_ok=True)
+    weights.write_bytes(b"weights")
+
+    registry = mr.ModelRegistry()
+    entry = registry.register_version(str(weights), classes=["rolled_pit"])
+    assert entry["classes"] == names
+
+    entry["classes"] = list(sandbox.BASELINE_CLASSES)  # as stored by earlier versions
+    assert registry.rollback(entry["version_id"])["success"]
+    assert "crease" in entry["classes"] and "crease" in kdr.load_registry()["defect_classes"]
+
+
+def test_registry_falls_back_when_the_model_file_is_unreadable(sandbox):
+    from src.retraining import model_registry as mr
+
+    weights = sandbox.MODELS_DIR / "broken.pt"
+    weights.parent.mkdir(parents=True, exist_ok=True)
+    weights.write_bytes(b"not a model")
+    entry = mr.ModelRegistry().register_version(str(weights), classes=["rolled_pit"])
+    assert entry["classes"] == ["rolled_pit", *sandbox.BASELINE_CLASSES]

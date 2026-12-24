@@ -36,13 +36,25 @@ The first build downloads PyTorch with CUDA (a few GB). Later builds reuse the c
 
 Stop the local (non-Docker) backend and `npm run dev` first: both use ports 8501 and 3000.
 
+## Image stream
+
+Start the stream on the Overview page, then copy images into `data/stream/inbox` on your computer: the container sees them there. To feed images one at a time like a camera, use the simulator:
+
+```bash
+docker compose exec api python scripts/feed_stream.py --interval 3
+```
+
+Without a folder it uses `data/demo/discovery_images`. Another folder has to be one the container can see, such as `data/gc10_raw`.
+
+Discovery starts at 20 unknown images. For the 8 unknown demo images, add `STREAM_BATCH_SIZE=8` to `.env` and run `docker compose up -d` again.
+
 ## What is kept between runs
 
 These project folders are mounted into the api container, so Docker and the local Windows setup share the same state:
 
 | Folder | Holds |
 |---|---|
-| `data/` | input images, crops, clusters, YOLO dataset, caches, SQLite DB, MLflow runs |
+| `data/` | input images, crops, clusters, kept labels, image stream, YOLO dataset, caches, SQLite DB, MLflow runs |
 | `models/` | deployed model, registry, all versions |
 | `logs/` | run metrics (pipeline graph, run history, reminders) |
 | `runs/` | YOLO training outputs |

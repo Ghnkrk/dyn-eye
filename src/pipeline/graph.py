@@ -247,12 +247,13 @@ def run_discovery_pipeline(
     input_images_dir: str | None = None,
     yolo_model_path: str | None = None,
     use_cache: bool = False,
+    pre_routed: bool = False,
 ) -> dict:
     """Execute the discovery pipeline; refuses to start if one is already running."""
     if not _run_lock.acquire(blocking=False):
         raise RuntimeError("A discovery pipeline run is already in progress.")
     try:
-        return _run_discovery_pipeline(input_images_dir, yolo_model_path, use_cache)
+        return _run_discovery_pipeline(input_images_dir, yolo_model_path, use_cache, pre_routed)
     finally:
         _run_lock.release()
 
@@ -261,6 +262,7 @@ def _run_discovery_pipeline(
     input_images_dir: str | None = None,
     yolo_model_path: str | None = None,
     use_cache: bool = False,
+    pre_routed: bool = False,
 ) -> dict:
     """
     Execute the full discovery pipeline.
@@ -271,6 +273,8 @@ def _run_discovery_pipeline(
         use_cache: If True, skip YOLO/VLM/Crop and reuse existing
                    crops + VLM annotations from disk (fast demo mode).
                    If False, delete old data and run the full pipeline.
+        pre_routed: If True, treat every image in input_images_dir as unknown
+                    and skip YOLO (used for stream batches, filtered on arrival).
     """
     global _metrics
 
@@ -285,11 +289,22 @@ def _run_discovery_pipeline(
         "input_images_dir": input_images_dir or str(cfg.INPUT_IMAGES_DIR),
         "known_defect_names": known_names,
         "use_cache": use_cache,
+        "pre_routed": pre_routed,
         "errors": [],
     }
 
     if yolo_model_path:
         initial_state["yolo_model_path"] = yolo_model_path
+
+    # This run replaces the clusters: save their named labels first. An error
+    # stops the run here, while the clusters are still intact.
+    from src.pipeline.label_store import keep_labels
+    kept = keep_labels()
+    if kept["without_image"]:
+        LogStream.emit(
+            f"{kept['without_image']} named crops of the previous run can't be kept: their source images are gone",
+            level="warning", source="pipeline",
+        )
 
     # ── Cache vs. Fresh run ──────────────────────────────────
     if use_cache:

@@ -73,8 +73,9 @@ def _save_cluster_manifest(
         cluster_entry = {
             "cluster_id": int(cluster_id),
             "crop_count": len(images),
-            # Pre-labelled when this group matches a fingerprint a human already named
-            "defect_name": (inherited_labels or {}).get(int(cluster_id)),
+            "defect_name": None,  # only a person names clusters
+            # The name of an earlier cluster this one resembles, for the user to confirm
+            "suggested_name": (inherited_labels or {}).get(int(cluster_id)),
             "fingerprint_id": (cluster_fingerprints or {}).get(int(cluster_id)),
             "cohesion": cohesion_val,
             "crops": [],

@@ -16,6 +16,7 @@ import config as cfg
 from src.api.services.ws_manager import ws_manager
 from src.db.session import get_session
 from src.db import sync as db_sync
+from src.pipeline.label_store import keep_labels
 from src.utils import get_logger, load_json, save_json
 from src.utils.io_helpers import list_images
 
@@ -23,6 +24,10 @@ log = get_logger("cluster_service")
 
 
 def _resync_and_broadcast() -> None:
+    try:
+        keep_labels()  # permanent from the moment they are named
+    except Exception as e:  # tried again before the next upload, discovery run and fine-tune
+        log.error(f"Could not save the labels permanently: {e}")
     with get_session() as session:
         db_sync.sync_clusters(session)
     ws_manager.broadcast_threadsafe("clusters", "updated", {})
@@ -168,6 +173,7 @@ def name_clusters(names: dict[str, str]) -> dict:
 
     updated = []
     for cluster_name, defect_name in names.items():
+        defect_name = defect_name.strip()
         if cluster_name in manifest.get("clusters", {}):
             manifest["clusters"][cluster_name]["defect_name"] = defect_name
             from src.features import cluster_registry as creg

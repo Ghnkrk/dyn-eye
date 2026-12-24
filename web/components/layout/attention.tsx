@@ -54,7 +54,7 @@ async function dismiss(item: AttentionItem, snoozeMinutes?: number) {
   }
 }
 
-function since(iso: string | null) {
+export function since(iso: string | null) {
   if (!iso) return "";
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (mins < 1) return "just now";

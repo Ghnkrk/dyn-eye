@@ -8,10 +8,11 @@ from fastapi import APIRouter, HTTPException
 
 import config as cfg
 from src.api.schemas.system import ResetRequest
-from src.api.services import pipeline_service
+from src.api.services import pipeline_service, stream_service
 from src.api.services.ws_manager import ws_manager
 from src.db.session import get_session
 from src.db import sync as db_sync
+from src.pipeline.label_store import keep_labels
 from src.utils import LogStream, save_json
 
 router = APIRouter(prefix="/api/v2/system", tags=["system"])
@@ -23,6 +24,17 @@ async def system_reset_all(req: ResetRequest | None = None):
     delete_crops = req.delete_crops if req else True
     LogStream.emit("Initiating universal system reset...", level="step", source="system")
     try:
+        # The baseline model has to judge every image anew, so the stream starts over too
+        stream_service.intake.stop()
+        stream_service.trigger.start_over()
+
+        # Kept labels are human work: a reset starts without them but does not delete them
+        keep_labels()
+        if cfg.LABELS_DIR.exists():
+            aside = cfg.DATA_DIR / f"labels_before_reset_{datetime.now(timezone.utc):%Y%m%d_%H%M%S}"
+            cfg.LABELS_DIR.rename(aside)
+            LogStream.emit(f"Kept labels moved to {aside.name}", level="info", source="system")
+
         initial_model = cfg.MODELS_DIR / "best_initial.pt"
         if initial_model.exists():
             shutil.copy2(str(initial_model), str(cfg.YOLO_MODEL_PATH))

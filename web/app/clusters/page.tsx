@@ -7,11 +7,14 @@ import { toast } from "sonner";
 import { ClusterCard } from "@/components/dashboard/cluster-card";
 import { ClusterCardSkeleton } from "@/components/dashboard/cluster-card-skeleton";
 import { ClusterDetailDialog } from "@/components/dashboard/cluster-detail-dialog";
+import { KeptLabels } from "@/components/dashboard/kept-labels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { clustersApi } from "@/lib/api";
+import { clustersApi, labelsApi } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import type { Cluster } from "@/lib/types";
+
+const CLASS_LIST_ID = "defect-class-names";
 
 export default function ClustersPage() {
   const [pendingNames, setPendingNames] = useState<Record<string, string>>({});
@@ -23,9 +26,12 @@ export default function ClustersPage() {
     queryFn: clustersApi.list,
     refetchInterval: 10000,
   });
+  // Existing names are offered while typing, so one defect does not end up as two classes
+  const { data: labels } = useQuery({ queryKey: ["labels"], queryFn: labelsApi.list });
+  const classNames = [...new Set([...(labels?.known_classes ?? []), ...Object.keys(labels?.classes ?? {})])].sort();
 
   function refresh() {
-    queryClient.invalidateQueries({ queryKey: ["clusters"] });
+    for (const key of ["clusters", "labels", "attention", "stream"]) queryClient.invalidateQueries({ queryKey: [key] });
   }
 
   async function saveNames() {
@@ -81,10 +87,18 @@ export default function ClustersPage() {
             pendingName={pendingNames[cluster.name]}
             onNameChange={(name, value) => setPendingNames((prev) => ({ ...prev, [name]: value }))}
             onOpen={() => setOpenCluster(cluster)}
-            onMerged={refresh}
+            onChanged={refresh}
+            classListId={CLASS_LIST_ID}
           />
         ))}
       </div>
+
+      <KeptLabels classListId={CLASS_LIST_ID} />
+      <datalist id={CLASS_LIST_ID}>
+        {classNames.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
 
       <ClusterDetailDialog
         cluster={openCluster}

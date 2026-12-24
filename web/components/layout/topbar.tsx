@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Wifi, WifiOff } from "lucide-react";
 import { usePathname } from "next/navigation";
 
@@ -8,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { NAV_ITEMS } from "@/components/layout/nav-items";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { pipelineApi } from "@/lib/api";
 import { useLiveStore } from "@/store/useLiveStore";
 
 function statusVariant(status: string | undefined): "default" | "secondary" | "destructive" | "outline" {
@@ -31,7 +33,14 @@ function usePageTitle(): string {
 
 export function Topbar() {
   const connected = useLiveStore((s) => s.connected);
-  const status = useLiveStore((s) => s.pipelineStatus);
+  const liveStatus = useLiveStore((s) => s.pipelineStatus);
+  // The WebSocket only reports changes; a page opened mid-run has to ask
+  const { data: polledStatus } = useQuery({
+    queryKey: ["pipeline", "status"],
+    queryFn: pipelineApi.status,
+    refetchInterval: 5000,
+  });
+  const status = liveStatus ?? polledStatus;
   const title = usePageTitle();
 
   return (

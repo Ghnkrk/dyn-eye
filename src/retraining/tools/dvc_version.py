@@ -64,11 +64,16 @@ def version_dataset(
 
     # Check DVC is initialized
     dvc_dir = cfg.PROJECT_ROOT / ".dvc"
-    if not dvc_dir.exists():
+    if not (cfg.PROJECT_ROOT / ".git").exists():
+        # No git checkout (the Docker image): DVC without an SCM. Written directly because
+        # .dvc is a mounted volume there: it exists but is empty, and `dvc init` refuses that.
+        if not (dvc_dir / "config").exists():
+            log.info("Initializing DVC (no git)...")
+            dvc_dir.mkdir(exist_ok=True)
+            (dvc_dir / "config").write_text("[core]\n    no_scm = True\n", encoding="utf-8")
+    elif not dvc_dir.exists():
         log.info("Initializing DVC...")
-        # No git checkout (e.g. inside the Docker image) -> DVC without an SCM
-        no_scm = not (cfg.PROJECT_ROOT / ".git").exists()
-        rc, out, err = _run_cmd(["dvc", "init"] + (["--no-scm"] if no_scm else []), cwd=cwd)
+        rc, out, err = _run_cmd(["dvc", "init"], cwd=cwd)
         if rc != 0:
             return {
                 "success": False,

@@ -19,6 +19,16 @@ from src.utils import get_logger, resolve_project_path, save_json
 log = get_logger("model_registry")
 
 
+def _classes_in_weights(path: Path) -> list[str] | None:
+    """The class names a model really detects, or None if the file can't be read."""
+    try:
+        from ultralytics import YOLO
+        return list(YOLO(str(path)).names.values())
+    except Exception as e:
+        log.warning(f"Could not read class names from {Path(path).name}: {e}")
+        return None
+
+
 class ModelRegistry:
     """
     Local model version registry with deployment tracking and rollback.
@@ -108,7 +118,7 @@ class ModelRegistry:
             training_config: Training hyperparameters used
             source: How this model was produced
             notes: Human-readable notes
-            classes: Defect class names this model detects
+            classes: Only used if the class names can't be read from the model file
             dataset_stats: Dataset statistics used for training
         """
         ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -125,12 +135,9 @@ class ModelRegistry:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(str(src), str(dst))
 
-        # Ensure classes includes the baseline classes as well
-        baseline_classes = list(cfg.BASELINE_CLASSES)
-        model_classes = list(classes) if classes else []
-        for bc in baseline_classes:
-            if bc not in model_classes:
-                model_classes.append(bc)
+        model_classes = _classes_in_weights(dst)
+        if model_classes is None:  # unreadable: the caller's list plus the baseline classes
+            model_classes = list(dict.fromkeys([*(classes or []), *cfg.BASELINE_CLASSES]))
 
         entry = {
             "version_id": version_id,
@@ -238,6 +245,7 @@ class ModelRegistry:
             if v["status"] == "deployed":
                 v["status"] = "retired"
         entry["status"] = "deployed"
+        entry["classes"] = _classes_in_weights(src) or entry.get("classes", [])
 
         self._registry["current"] = version_id
 
@@ -299,6 +307,7 @@ class ModelRegistry:
         entry["status"] = "deployed"
 
         self._registry["current"] = target_version_id
+        entry["classes"] = _classes_in_weights(src) or entry.get("classes", [])
 
         # Record rollback
         self._registry.setdefault("deployment_history", []).append({

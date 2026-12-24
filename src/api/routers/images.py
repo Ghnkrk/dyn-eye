@@ -10,6 +10,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 import config as cfg
+from src.pipeline.label_store import keep_labels
 from src.utils import LogStream
 
 router = APIRouter(prefix="/api/v2", tags=["images"])
@@ -34,6 +35,7 @@ async def upload_images(files: List[UploadFile] = File(...)):
 
     try:
         input_dir = cfg.INPUT_IMAGES_DIR
+        keep_labels()  # the named clusters' labels need the images that are about to be replaced
 
         if input_dir.exists():
             for item in input_dir.iterdir():

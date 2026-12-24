@@ -1,17 +1,11 @@
 """'Your input is needed' items: detection, clearing, dismiss and snooze."""
 import json
-import os
-import time
 
 import pytest
 
 
 @pytest.fixture
-def att(sandbox, tmp_path, monkeypatch):
-    monkeypatch.setattr(sandbox, "MODELS_DIR", tmp_path / "models")
-    monkeypatch.setattr(sandbox, "PIPELINE_RUNS_DIR", tmp_path / "runs")
-    (tmp_path / "models").mkdir()
-    (tmp_path / "runs").mkdir()
+def att(sandbox):
     from src.api.services import attention_service
     return attention_service
 
@@ -39,17 +33,47 @@ def test_unnamed_clusters_block_until_named(att, sandbox):
 
     _manifest(sandbox, {"cluster_000": "dent", "cluster_001": "scratch"})
     assert "clusters-unnamed" not in _keys(att)
-    assert "ready-to-finetune" in _keys(att)  # named, never trained on
 
 
-def test_ready_to_finetune_clears_after_a_newer_finetune(att, sandbox):
-    _manifest(sandbox, {"cluster_000": "dent"})
+def test_ready_to_finetune_until_a_fine_tune_succeeds_on_the_labels(att, sandbox):
+    def fine_tune(name, start, status):
+        (sandbox.PIPELINE_RUNS_DIR / f"retrain_{name}.json").write_text(json.dumps({"steps": {
+            "export_annotations": {"status": "success", "start_time": start}, "train_yolo": {"status": status}}}))
+
+    def labels(count):
+        sandbox.LABELS_DIR.mkdir(exist_ok=True)
+        (sandbox.LABELS_DIR / "labels.json").write_text(json.dumps({"labels": [
+            {"class_name": "dent", "at": "2026-01-02T00:00:00+00:00"}] * count}))
+
+    labels(sandbox.LLM_MIN_CROPS_PER_CLASS - 1)
+    assert "ready-to-finetune" not in _keys(att)  # a fine-tune would leave this class out
+    labels(sandbox.LLM_MIN_CROPS_PER_CLASS)
     assert "ready-to-finetune" in _keys(att)
-    run = sandbox.PIPELINE_RUNS_DIR / "retrain_x.json"
-    run.write_text(json.dumps({"steps": {}}))
-    later = time.time() + 5
-    os.utime(run, (later, later))
+    fine_tune("1", "2026-01-01T00:00:00+00:00", "success")  # before the labels existed
+    fine_tune("2", "2026-01-03T00:00:00+00:00", "failed")
+    assert "ready-to-finetune" in _keys(att)
+    fine_tune("3", "2026-01-04T00:00:00+00:00", "success")
     assert "ready-to-finetune" not in _keys(att)
+
+
+def test_stream_reminders(att, sandbox, monkeypatch):
+    from src.api.services import stream_service
+
+    _manifest(sandbox, {"cluster_000": None, "cluster_001": None})
+    path = sandbox.CLUSTERS_DIR / "cluster_manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["clusters"]["cluster_001"]["suggested_name"] = "dent"
+    path.write_text(json.dumps(manifest))
+    assert "1 looks like an earlier defect and only needs confirming" in att.items()[0]["detail"]
+    assert "stream" not in att.items()[0]["detail"]
+
+    monkeypatch.setattr(stream_service.intake, "is_running", lambda: True)
+    monkeypatch.setattr(stream_service.intake, "queue_size", lambda: 23)
+    monkeypatch.setattr(stream_service.trigger, "decide", lambda: ("held", "2 clusters need a name"))
+    assert "waiting for this with 23 images" in att.items()[0]["detail"]
+    monkeypatch.setattr(stream_service.trigger, "decide", lambda: ("retrying", "The last run failed (API key not valid)"))
+    problem = next(i for i in att.items() if i["key"].startswith("stream-problem"))
+    assert problem["severity"] == "blocking" and "API key" in problem["detail"]
 
 
 def test_registered_model_waits_for_deploy_decision(att, sandbox):

@@ -102,6 +102,24 @@ class ManifestPoller:
             log.warning(f"Manifest poll failed: {e}")
             return {}
 
+    @staticmethod
+    def labels_signature() -> str:
+        """
+        Fingerprint of the clusters on disk: discovery run, names and crops.
+        """
+        import hashlib
+
+        try:
+            manifest = load_json(cfg.CLUSTERS_DIR / "cluster_manifest.json")
+        except Exception:
+            return ""
+        clusters = {
+            name: [entry.get("defect_name"), [p.name for p in list_images(cfg.CLUSTERS_DIR / name)]]
+            for name, entry in manifest.get("clusters", {}).items()
+        }
+        canon = json.dumps([manifest.get("run_id"), clusters], sort_keys=True)
+        return hashlib.sha256(canon.encode()).hexdigest()[:16]
+
 
 # ── Annotation Back-Mapper ───────────────────────────────────
 
@@ -114,18 +132,11 @@ class AnnotationMapper:
 
     def __init__(self):
         self._vlm_annotations_file = cfg.DATA_DIR / "vlm_annotations.json"
-        self._crop_mapping_file = cfg.DATA_DIR / "crop_to_source.json"
 
     def load_vlm_annotations(self) -> dict:
         """Load VLM annotation data (image_name -> list of bboxes)."""
         if self._vlm_annotations_file.exists():
             return load_json(self._vlm_annotations_file)
-        return {}
-
-    def load_crop_mapping(self) -> dict:
-        """Load crop -> source image mapping."""
-        if self._crop_mapping_file.exists():
-            return load_json(self._crop_mapping_file)
         return {}
 
     @staticmethod
@@ -136,13 +147,16 @@ class AnnotationMapper:
         Deterministic subset, capped at cfg.REPLAY_MAX_IMAGES.
         """
         import hashlib
-        if not cfg.KNOWN_REPLAY_JSON.exists():
-            return 0
-        try:
-            replay = load_json(cfg.KNOWN_REPLAY_JSON)
-        except Exception as e:
-            log.warning(f"Could not read replay file: {e}")
-            return 0
+        from src.pipeline.stream_intake import replay_records
+
+        replay = []
+        if cfg.KNOWN_REPLAY_JSON.exists():
+            try:
+                replay = list(load_json(cfg.KNOWN_REPLAY_JSON))
+            except Exception as e:
+                log.warning(f"Could not read replay file: {e}")
+        # Kept apart from KNOWN_REPLAY_JSON because every discovery run rewrites that file
+        replay += replay_records()
 
         name_to_idx = {n.lower(): i for n, i in label_to_idx.items()}
         candidates = sorted(replay, key=lambda r: hashlib.md5(r["image_path"].encode()).hexdigest())
@@ -227,11 +241,12 @@ class AnnotationMapper:
         label_names: list[str],
     ) -> dict:
         """
-        Map cluster names to YOLO labels on original full images.
+        Build the YOLO training set: human labels of all discovery runs on their
+        original full images, plus replay and external datasets.
 
         Args:
-            cluster_labels: {cluster_folder_name: assigned_label}
-            label_names: ordered list of all label names for data.yaml
+            cluster_labels: {cluster_folder_name: assigned_label} of the current clusters
+            label_names: known classes, in the order they are numbered in data.yaml
 
         Returns:
             dict with stats about mapped annotations
@@ -239,7 +254,9 @@ class AnnotationMapper:
         import hashlib
         import shutil
 
-        crop_map = self.load_crop_mapping()
+        from src.pipeline import label_store
+
+        known_names = list(label_names)
         label_names = list(label_names)
 
         yolo_dir = cfg.YOLO_DATASET_DIR
@@ -250,48 +267,40 @@ class AnnotationMapper:
         # Build label index
         label_to_idx = {name: idx for idx, name in enumerate(label_names)}
 
-        # ── Pass 1: collect de-duplicated labels per source image ──
+        # ── Pass 1: every human label, from this and all earlier discovery runs ──
         # Label files are REWRITTEN (not appended) from this in-memory view, so
         # re-running the mapper is idempotent instead of piling up duplicate boxes.
+        label_store.keep_labels(cluster_labels)
+        waiting = label_store.waiting_classes(known_names)
         samples: dict[str, dict] = {}
+        incomplete: set[str] = set()
         total_mapped = 0
 
-        for cluster_name, label_name in cluster_labels.items():
-            cluster_dir = cfg.CLUSTERS_DIR / cluster_name
-            if not cluster_dir.exists():
+        for label in label_store.load():
+            src_img = label_store.image_path(label)
+            if label["class_name"] in waiting:
+                # Leaving out only the box would teach the model that this defect is background
+                incomplete.add(src_img.stem)
                 continue
-
-            label_idx = label_to_idx.get(label_name)
-            if label_idx is None:
-                label_names.append(label_name)
-                label_idx = len(label_names) - 1
-                label_to_idx[label_name] = label_idx
-
-            for crop_path in list_images(cluster_dir):
-                source_info = crop_map.get(crop_path.stem, {})
-                source_image = source_info.get("source_image", "")
-                bbox = source_info.get("bbox_normalized")  # [x_center, y_center, w, h]
-                if not source_image or not bbox:
-                    continue
-
-                src_img = Path(resolve_project_path(source_image))
-                if not src_img.exists():
-                    # Fallback to the current project input images directory
-                    fallback_img = cfg.INPUT_IMAGES_DIR / src_img.name
-                    if fallback_img.exists():
-                        src_img = fallback_img
-                if not src_img.exists():
-                    continue
-
-                line = f"{label_idx} {bbox[0]:.6f} {bbox[1]:.6f} {bbox[2]:.6f} {bbox[3]:.6f}"
-                entry = samples.setdefault(src_img.stem, {"src": src_img, "lines": [], "source": "cluster"})
-                if line not in entry["lines"]:
-                    entry["lines"].append(line)
-                    total_mapped += 1
+            if label["class_name"] not in label_to_idx:
+                label_names.append(label["class_name"])
+                label_to_idx[label["class_name"]] = len(label_names) - 1
+            line = " ".join([str(label_to_idx[label["class_name"]])] + [f"{v:.6f}" for v in label["box"]])
+            entry = samples.setdefault(src_img.stem, {"src": src_img, "lines": [], "source": "cluster"})
+            if line not in entry["lines"]:
+                entry["lines"].append(line)
 
         # ── Replay: known images + current-model detections as pseudo-labels ──
         replay_images = self._add_replay_samples(samples, label_to_idx)
         external_images = self._add_external_samples(samples, label_names, label_to_idx)
+        for stem in incomplete:
+            samples.pop(stem, None)
+        total_mapped = sum(len(e["lines"]) for e in samples.values() if e["source"] == "cluster")
+        if waiting:
+            LogStream.emit(
+                f"Not trained on yet, more labels needed: {label_store.describe_waiting(waiting)}",
+                level="info", source="annotation_mapper",
+            )
 
         # ── Pass 2: deterministic train/val split (~20% val) ──
         # Hash-based so an image keeps its split as the dataset grows.
@@ -307,17 +316,15 @@ class AnnotationMapper:
                 val_stems = {min(stems, key=lambda s: hashlib.md5(s.encode()).hexdigest())}
         val_stems |= {s for s, e in samples.items() if e.get("split") == "val"}
 
+        self._remove_old_export(yolo_dir, {
+            (stem, "val" if stem in val_stems else "train") for stem in samples
+        })
         total_images = 0
         for stem, entry in samples.items():
-            split, other = ("val", "train") if stem in val_stems else ("train", "val")
+            split = "val" if stem in val_stems else "train"
             src_img = entry["src"]
-
-            # Drop stale copies from the other split (image moved between splits)
-            (yolo_dir / "images" / other / src_img.name).unlink(missing_ok=True)
-            (yolo_dir / "labels" / other / f"{stem}.txt").unlink(missing_ok=True)
-
             dst_img = yolo_dir / "images" / split / src_img.name
-            if not dst_img.exists():
+            if not dst_img.exists() or dst_img.stat().st_size != src_img.stat().st_size:
                 shutil.copy2(str(src_img), str(dst_img))
                 total_images += 1
             (yolo_dir / "labels" / split / f"{stem}.txt").write_text(
@@ -353,7 +360,38 @@ class AnnotationMapper:
             "replay_images": replay_images,
             "external_images": external_images,
             "label_names": label_names,
+            "waiting_classes": waiting,
         }
+
+    @staticmethod
+    def _remove_old_export(yolo_dir: Path, keep: set[tuple[str, str]]) -> None:
+        """
+        Clear what earlier exports left behind, except the (stem, split) pairs in `keep`.
+
+        Class numbers follow the alphabetical list of known classes, so learning one
+        class renumbers others: an old label file would silently train as the wrong
+        class. YOLO's label caches go too, because they only notice changed file
+        sizes, not a changed class number.
+        """
+        from src.retraining.tools.upsample import is_augmented
+
+        for cache in yolo_dir.glob("labels/*.cache"):
+            cache.unlink()
+        try:
+            exported = set(load_json(yolo_dir / "sources.json"))
+        except Exception:
+            exported = set()
+        for kind in ("images", "labels"):
+            for split in ("train", "val"):
+                for f in (yolo_dir / kind / split).iterdir():
+                    if not f.is_file() or f.name.startswith(".") or (f.stem, split) in keep:
+                        continue
+                    if f.stem in exported or is_augmented(f):
+                        f.unlink()
+                    else:  # not written by a recorded export: move it out of training, don't delete it
+                        target = cfg.DATA_DIR / "yolo_dataset_set_aside" / kind / split / f.name
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        f.replace(target)
 
 
 # ── LLM Retraining Decision Agent ────────────────────────

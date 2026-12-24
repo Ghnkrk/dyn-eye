@@ -78,31 +78,59 @@ def _unnamed_clusters() -> list[dict]:
     if not unnamed:
         return []
     n = len(unnamed)
+    suggested = sum(1 for name in unnamed if clusters[name].get("suggested_name"))
+    detail = "Discovery found new defect groups. Name them (or merge/drop them) so they can be used for fine-tuning."
+    if suggested:
+        detail += f" {suggested} look{'' if suggested != 1 else 's'} like an earlier defect and only need{'' if suggested != 1 else 's'} confirming."
+    waiting = _stream_batch_waiting()
+    if waiting:
+        detail += f" The image stream is waiting for this with {waiting} images."
     return [_item(
         f"clusters-unnamed:{manifest.get('run_id', '')}", "blocking",
-        f"{n} defect cluster{'s' if n != 1 else ''} need{'' if n != 1 else 's'} a name",
-        "Discovery found new defect groups. Name them (or merge/drop them) so they can be used for fine-tuning.",
+        f"{n} defect cluster{'s' if n != 1 else ''} need{'' if n != 1 else 's'} a name", detail,
         "/clusters", "Name clusters", _iso(_mtime(manifest_path)),
     )]
 
 
+def _stream_batch_waiting() -> int:
+    """Images queued in a running stream whose next batch is held back."""
+    from src.api.services import stream_service
+
+    if not stream_service.intake.is_running() or stream_service.trigger.decide()[0] != "held":
+        return 0
+    return stream_service.intake.queue_size()
+
+
+def _stream_problem() -> list[dict]:
+    from src.api.services import stream_service
+
+    if not stream_service.intake.is_running():
+        return []
+    state, reason = stream_service.trigger.decide()
+    error = stream_service.intake.status()["error"]
+    if state != "retrying" and not error:
+        return []
+    batch = (stream_service.trigger.status()["last_batch"] or {}).get("id", "")
+    return [_item(
+        f"stream-problem:{'filter' if error else batch}", "blocking",
+        "The image stream has a problem",
+        (f"Images can't be filtered: {error}" if error else reason)[:300],
+        "/", "Open the stream",
+    )]
+
+
 def _ready_to_finetune() -> list[dict]:
-    manifest_path = cfg.CLUSTERS_DIR / "cluster_manifest.json"
-    manifest = _read(manifest_path) or {}
-    named = [c for n, c in manifest.get("clusters", {}).items()
-             if n not in SPECIAL_CLUSTERS and (c or {}).get("defect_name")]
-    labels_time = _mtime(manifest_path)
-    if not named or not labels_time:
+    from src.pipeline import label_store
+
+    new = label_store.new_labels()
+    if not new:
         return []
-    run_id, _ = _latest_run(retraining=True)
-    last_train = _mtime(cfg.PIPELINE_RUNS_DIR / f"{run_id}.json") if run_id else None
-    if last_train and last_train >= labels_time:
-        return []
-    names = sorted({c["defect_name"] for c in named})
+    labels_time = _mtime(cfg.LABELS_DIR / "labels.json")
+    listed = ", ".join(f"{c} ({n})" for c, n in list(new.items())[:4]) + ("…" if len(new) > 4 else "")
     return [_item(
         f"ready-to-finetune:{int(labels_time)}", "recommended",
         "New labels are ready for fine-tuning",
-        f"Named clusters ({', '.join(names[:4])}{'…' if len(names) > 4 else ''}) have changed since the last fine-tune.",
+        f"Named since the last successful fine-tune: {listed}.",
         "/finetuning", "Start a fine-tune", _iso(labels_time),
     )]
 
@@ -198,7 +226,7 @@ def _upsampling() -> list[dict]:
 
 
 DETECTORS = [_unnamed_clusters, _model_awaiting_deploy, _ready_to_finetune,
-             _advisor_not_ready, _upsampling, _failed_runs]
+             _advisor_not_ready, _upsampling, _failed_runs, _stream_problem]
 
 
 # ── Dismiss / snooze ─────────────────────────────────────────

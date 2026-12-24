@@ -96,10 +96,14 @@ def _run_discovery(
     input_images_dir: str | None,
     yolo_model_path: str | None,
     use_cache: bool,
-) -> None:
+    pre_routed: bool = False,
+) -> dict:
+    """Run discovery and keep the dashboard status up to date. Returns the final state."""
     global _clusters_ready
 
     with _lock:
+        if pre_routed and _pipeline_status["discovery"]["status"] == "running":
+            return {"errors": ["Another discovery run is in progress"]}
         _pipeline_status["discovery"]["status"] = "running"
         _pipeline_status["discovery"]["started_at"] = datetime.now().isoformat()
         _pipeline_status["discovery"]["error"] = None
@@ -107,11 +111,13 @@ def _run_discovery(
     _broadcast_status()
 
     LogStream.emit(
-        f"Discovery pipeline triggered (Sample Run: {use_sample_run}, Cache: {use_cache})",
+        "Discovery pipeline triggered by the image stream" if pre_routed
+        else f"Discovery pipeline triggered (Sample Run: {use_sample_run}, Cache: {use_cache})",
         level="step", source="dashboard",
     )
 
     run_id = None
+    result: dict = {}
     try:
         from src.pipeline.graph import run_discovery_pipeline
         input_dir = str(cfg.SAMPLE_RUN_DIR) if use_sample_run else input_images_dir
@@ -119,8 +125,11 @@ def _run_discovery(
             input_images_dir=input_dir,
             yolo_model_path=yolo_model_path,
             use_cache=use_cache,
+            pre_routed=pre_routed,
         )
         run_id = result.get("run_id")
+        if result.get("errors"):  # a step gave up and the pipeline stopped there
+            raise RuntimeError(result["errors"][-1])
         with _lock:
             _pipeline_status["discovery"]["status"] = "complete"
             _pipeline_status["discovery"]["result"] = _sanitize(result)
@@ -129,6 +138,7 @@ def _run_discovery(
             _clusters_ready = True  # Clusters are now fresh
         LogStream.emit("Discovery pipeline finished successfully", level="info", source="dashboard")
     except Exception as e:
+        result = {"errors": [str(e)]}
         with _lock:
             _pipeline_status["discovery"]["status"] = "failed"
             _pipeline_status["discovery"]["error"] = str(e)
@@ -140,6 +150,12 @@ def _run_discovery(
     _broadcast_status()
     _resync_after_run(run_id, kind="discovery")
     ws_manager.broadcast_threadsafe("clusters", "updated", {})
+    return result
+
+
+def run_stream_batch(images_dir: str) -> dict:
+    """Discovery on images the stream already routed as unknown. Blocks until it ends."""
+    return _run_discovery(False, images_dir, None, False, pre_routed=True)
 
 
 # ── Retraining ────────────────────────────────────────────────

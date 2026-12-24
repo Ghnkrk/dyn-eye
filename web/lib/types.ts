@@ -34,6 +34,7 @@ export interface Cluster {
   image_count: number;
   images: string[];
   defect_name: string | null;
+  suggested_name: string | null; // name of a similar earlier cluster, until the user confirms it
   cohesion: number | null;
 }
 
@@ -305,6 +306,51 @@ export interface PipelineGraph {
       error: string | null;
     }
   >;
+}
+
+// ── Image stream ──────────────────────────────────────────────
+
+export interface StreamStatus {
+  state: "running" | "paused" | "stopped";
+  received: number;
+  known: number;
+  known_by_filename: number;
+  unknown: number;
+  duplicates: number;
+  rejected: number;
+  queued: number;
+  waiting: number;
+  last_image_at: string | null;
+  error: string | null;
+  inbox: string;
+  discovery: {
+    state: "collecting" | "held" | "ready" | "running" | "retrying";
+    reason: string;
+    needs_names: boolean;
+    batch_size: number;
+    min_batch: number;
+    max_wait_minutes: number;
+    last_batch: {
+      id: string;
+      status: "running" | "done" | "failed" | "interrupted";
+      images: number;
+      clusters?: number;
+      started_at: string;
+      finished_at?: string;
+      error?: string;
+    } | null;
+  };
+}
+
+// ── Kept labels ───────────────────────────────────────────────
+
+export interface KeptLabelsResponse {
+  classes: Record<string, number>;
+  earlier: Record<string, number>; // from earlier runs: these can be renamed or forgotten
+  waiting: Record<string, number>; // new classes still below needed_per_new_class
+  needed_per_new_class: number;
+  new_since_last_fine_tune: Record<string, number>;
+  known_classes: string[];
 }
 
 // ── Attention ("your input is needed") ────────────────────────

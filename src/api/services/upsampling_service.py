@@ -104,13 +104,14 @@ def _recommendation(counts: dict[str, int], balance: dict, threshold: float) -> 
 def prepare_dataset() -> dict:
     """Rebuild the training set from named clusters + replay + external datasets."""
     from src.features.known_defects_registry import get_known_defect_names
+    from src.pipeline.label_store import load as load_labels
     from src.pipeline.orchestrator import AnnotationMapper, ManifestPoller
 
     _guard()
     try:
         up.remove_augmented(_dataset())
         named = ManifestPoller().check_named_clusters()
-        if not named:
+        if not named and not load_labels():
             raise ValueError("No named clusters yet. Name at least one cluster on the Clusters page first.")
         result = AnnotationMapper().map_cluster_labels_to_yolo(
             cluster_labels=named, label_names=list(get_known_defect_names())

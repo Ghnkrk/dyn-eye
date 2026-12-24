@@ -1,7 +1,8 @@
 "use client";
 
-import { ZoomIn } from "lucide-react";
+import { Check, ZoomIn } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,12 +19,22 @@ interface ClusterCardProps {
   onNameChange: (name: string, value: string) => void;
   pendingName: string | undefined;
   onOpen: () => void;
-  onMerged: () => void;
+  onChanged: () => void;
+  classListId: string;
 }
 
-export function ClusterCard({ cluster, otherClusters, onNameChange, pendingName, onOpen, onMerged }: ClusterCardProps) {
+export function ClusterCard({
+  cluster,
+  otherClusters,
+  onNameChange,
+  pendingName,
+  onOpen,
+  onChanged,
+  classListId,
+}: ClusterCardProps) {
   const [mergeTarget, setMergeTarget] = useState<string>("");
   const [merging, setMerging] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const previewImages = cluster.images.slice(0, 8);
 
@@ -36,9 +47,22 @@ export function ClusterCard({ cluster, otherClusters, onNameChange, pendingName,
     setMerging(true);
     try {
       await clustersApi.merge(cluster.name, mergeTarget);
-      onMerged();
+      onChanged();
     } finally {
       setMerging(false);
+    }
+  }
+
+  async function confirmSuggestion(name: string) {
+    setConfirming(true);
+    try {
+      await clustersApi.name({ [cluster.name]: name });
+      toast.success(`${cluster.name} is ${name}`);
+      onChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to confirm the name");
+    } finally {
+      setConfirming(false);
     }
   }
 
@@ -82,8 +106,21 @@ export function ClusterCard({ cluster, otherClusters, onNameChange, pendingName,
         {cluster.cohesion != null && (
           <p className="text-xs text-muted-foreground">Cohesion: {cluster.cohesion.toFixed(3)}</p>
         )}
+        {cluster.suggested_name && !isDirty && (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-2.5 py-1.5">
+            <p className="min-w-0 text-xs">
+              Looks like <span className="font-medium">{cluster.suggested_name}</span> from an earlier run
+            </p>
+            <Button size="sm" variant="outline" disabled={confirming} onClick={() => confirmSuggestion(cluster.suggested_name!)}>
+              <Check className="h-3.5 w-3.5" />
+              Confirm
+            </Button>
+          </div>
+        )}
         <Input
-          placeholder="Defect name..."
+          placeholder={cluster.suggested_name ? "Or type another name..." : "Defect name..."}
+          aria-label={`Defect name for ${cluster.name}`}
+          list={classListId}
           value={currentName}
           onChange={(e) => onNameChange(cluster.name, e.target.value)}
           className={isDirty ? "border-amber-500 focus-visible:ring-amber-500/50" : undefined}
