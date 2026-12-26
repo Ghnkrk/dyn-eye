@@ -77,6 +77,9 @@ export default function ModelsPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // Switching models takes 10 to 20 s: show it, and lock the rows so a second click cannot land on another button.
+  const switching = deployMutation.isPending || rollbackMutation.isPending;
+
   const uploadMutation = useMutation({
     mutationFn: () => {
       if (!uploadFile) throw new Error("Choose a .pt file first");
@@ -164,21 +167,35 @@ export default function ModelsPage() {
                     <div className="flex justify-end gap-2">
                       {v.status !== "deployed" && (
                         <>
-                          <Button size="sm" variant="outline" onClick={() => rollbackMutation.mutate(v.version_id)}>
-                            Rollback
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={switching}
+                            onClick={() => rollbackMutation.mutate(v.version_id)}
+                          >
+                            {rollbackMutation.isPending && rollbackMutation.variables === v.version_id
+                              ? "Rolling back..."
+                              : "Rollback"}
                           </Button>
-                          <Button size="sm" onClick={() => deployMutation.mutate(v.version_id)}>
-                            Deploy
+                          <Button size="sm" disabled={switching} onClick={() => deployMutation.mutate(v.version_id)}>
+                            {deployMutation.isPending && deployMutation.variables === v.version_id
+                              ? "Deploying..."
+                              : "Deploy"}
                           </Button>
                         </>
                       )}
-                      <Button size="sm" variant="outline" onClick={() => setReplaceTarget(v.version_id)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={switching}
+                        onClick={() => setReplaceTarget(v.version_id)}
+                      >
                         Replace
                       </Button>
                       <Button
                         size="sm"
                         variant="destructive"
-                        disabled={v.status === "deployed"}
+                        disabled={switching || v.status === "deployed"}
                         title={v.status === "deployed" ? "Deploy another version before deleting this one" : undefined}
                         onClick={() => setDeleteTarget(v.version_id)}
                       >

@@ -62,7 +62,7 @@ export function ClusterDetailDialog({ cluster, otherClusters, onOpenChange, onCh
 
   return (
     <Dialog open={!!cluster} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="font-mono">{cluster.name}</DialogTitle>
         </DialogHeader>

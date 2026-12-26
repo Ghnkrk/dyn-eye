@@ -65,7 +65,7 @@ export function RunDetailDialog({ runId, onOpenChange }: RunDetailDialogProps) {
 
   return (
     <Dialog open={!!runId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
             <DialogTitle className="font-mono">{runId}</DialogTitle>

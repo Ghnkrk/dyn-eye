@@ -19,7 +19,12 @@ Contents
 ----------------------------------------------------------------------
 
 Use ONE of the two ways, never both at once. They share the same ports
-(8501 and 3000) and the same data.
+(8501 and 3000) and the same data. Both were rehearsed from start to
+finish, but WAY A is quicker, so prefer it for the review:
+
+                                   WAY A (Windows)   WAY B (Docker)
+  Back to the starting model       about 15 s        20 to 45 s
+  Training in step 6               about 9 min       about 14 min
 
 WAY A: directly on Windows (two PowerShell windows)
 
@@ -67,6 +72,13 @@ THEN, for both ways:
     laptop, with the charger plugged in.
 [ ] If you use Docker: run "docker compose up --build -d" once, with
     internet, so the containers have the latest code.
+[ ] Look at Overview and FineTuning for old yellow warnings, such as
+    "Fine-tuning failed" or "Not enough data to fine-tune yet" (from
+    5 December), and click "Dismiss". A successful fine-tune also
+    removes them.
+[ ] On the day, do one "Compare" on the Inference page before the
+    reviewers arrive. The first one after a start takes 15 to 25
+    seconds while the models load. After that it takes 2 seconds.
 [ ] Do NOT put STREAM_BATCH_SIZE in the .env file. The demo needs the
     normal batch size of 20.
 [ ] Do not delete data\vlm_image_cache.json. It holds the saved Gemini
@@ -101,7 +113,8 @@ STEP 1. Show the result first   (1 to 2 minutes)
       img_03_4402624500_00002.jpg   rolled pit     "oil_spot" 0.53
       img_03_425638500_00716.jpg    punching hole  0.71       0.71
 
-    The numbers are the confidence of the correct defect name.
+    The numbers are the confidence of the correct defect name. On the
+    rolled pit, both sides also list a few weaker guesses.
 
   Say: "The left model knows six defects. It finds the punching hole,
   but it misses the waist folding and calls the rolled pit an oil spot.
@@ -110,7 +123,8 @@ STEP 1. Show the result first   (1 to 2 minutes)
 
 STEP 2. Go back to the starting model   (30 seconds)
   Page: Models
-  - Find v1_initial and click "Rollback". It takes about 10 seconds.
+  - Find v1_initial and click "Rollback". For 10 to 20 seconds the
+    button says "Rolling back...". Wait before you open another page.
   - Only v1_initial should now say "deployed".
   This is needed: the main model already knows rolled pit and waist
   folding, so it would not treat them as something new.
@@ -155,7 +169,7 @@ STEP 5. Name the new defects   (1 to 2 minutes)
   Say: "The system groups what looks alike. A person decides what it is.
   Three names replace drawing 37 boxes by hand."
 
-STEP 6. Teach the model   (about 9 minutes, it runs by itself)
+STEP 6. Teach the model   (9 to 14 minutes, it runs by itself)
   Page: FineTuning
   - Leave "Currently active model" and click "Smart retrain".
   - Go back to Overview, FineTuning tab, to show the steps running.
@@ -166,10 +180,15 @@ STEP 7. Show the new version   (only if the training has finished)
   Page: Models
   - A new version appears and is deployed by itself.
   Page: Inference
-  - Compare the same 4 images again. In rehearsal, the new version found
-    all four defects: waist folding 0.73 and 0.36, rolled pit 0.34,
-    punching hole 0.71. Your numbers can differ a little. No model was
-    trained on these 4 images.
+  - Compare img_06_424826800_00490.jpg again. In all three rehearsals
+    the new version found the waist folding (0.73, 0.73 and 0.62). No
+    model was trained on it.
+  - Do not promise the rolled pit or the second waist folding image.
+    Every training run ends a little differently: in two rehearsals the
+    new version named both correctly, in the third its first guess was
+    wrong ("water_spot" and "welding_line"). Over all 100 test images
+    the three versions did about as well as the main model (59, 57 and
+    61 against 58).
   Say: "Every version is kept, so we can always go back."
 
 
@@ -181,9 +200,9 @@ Do this after the rehearsal too, or the next demo will not work.
 
   1. If training is still running, wait until it finishes.
   2. Models page: find v4_20261225_123708 and click "Deploy". It takes
-     about 10 seconds. Check that it now says "deployed".
+     10 to 25 seconds. Check that it now says "deployed".
      This is your main model.
-  3. Overview: click "Stop stream", then "Start over".
+  3. Overview: click "Stop stream", then "Start over" (and confirm).
      Without this, the same images are ignored as duplicates next time.
   4. That is all, if you named all three clusters in step 5. If you left
      one without a name, also run this in PowerShell, with the system
@@ -265,6 +284,8 @@ The dashboard does not show "Live"
 "Port already in use"
   The system is already running another way. Stop Docker with
   "docker compose down", or close the other PowerShell windows.
+  If you used Docker, also quit Docker Desktop before you start WAY A:
+  it can keep port 8501 for itself after the containers have stopped.
 
 All images are counted as "known"
   Step 2 was skipped: roll back to v1_initial. Then Stop stream,
@@ -310,6 +331,13 @@ True, and safe to say:
     holes (5 of 5 each).
   - Its weak points: crease (5 of 23), and it forgets part of what it
     knew. On the six original defects it drops from 28 to 19 of 30.
+
+If they ask why v1_initial shows a higher mAP50 (0.809) on the Models
+page than the main model (0.447):
+  "Each version is scored on its own validation images. The starting
+  model was checked on its six defects only, the main model on nine. On
+  the same 100 test images, the main model gets 58 right and the
+  starting model 28."
 
 Do not claim:
   - That the loop alone taught the new defects. Discovery gave about
