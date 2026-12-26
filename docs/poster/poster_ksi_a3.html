@@ -60,9 +60,10 @@
     production line goes unnoticed until someone collects and labels examples by hand. DYN-EYE closes this gap
     with a human-in-the-loop MLOps loop. A YOLO detector routes each image as known or unknown. Unknown images
     are boxed by a vision-language model, embedded with DINOv2, filtered for novelty with FAISS and grouped with
-    UMAP and HDBSCAN. An operator names the clusters in a web dashboard, and a LangGraph agent then fine-tunes,
-    versions and deploys the detector. On the GC10-DET dataset, one loop took the detector from 0 to 49 correct
-    detections on 100 test images, and found 17 of 19 unseen images of a newly discovered defect class.
+    HDBSCAN. An operator names the clusters in a web dashboard, and a LangGraph agent then fine-tunes,
+    versions and deploys the detector. On the GC10-DET dataset, one loop raised
+    correct detections from 28 to 58 of 100 test images. On new
+    classes it rose from 0 to 39 of 70 images; on the six original ones it fell from 28 to 19 of 30.
   </div>
   <div class="hbar hd" style="margin-top:2.5mm">Objective of the Project</div>
   <div class="txt obj">
@@ -109,9 +110,9 @@
     <div class="box grow">
       DYN-EYE joins two LangGraph pipelines with a human step:
       <ul>
-        <li><b>Discovery pipeline:</b> YOLO11 routing (confidence 0.3) → Gemma VLM boxes → DINOv2 embeddings → FAISS novelty filter (distance &gt; 0.35) → UMAP + HDBSCAN clusters.</li>
+        <li><b>Discovery pipeline:</b> YOLO11 routing (confidence 0.3) → Gemma VLM boxes → DINOv2 embeddings → FAISS novelty filter (distance &gt; 0.35) → HDBSCAN clusters.</li>
         <li><b>Human-in-the-loop:</b> the operator names, merges or drops clusters; nothing is trained on until they do.</li>
-        <li><b>Retraining agent:</b> exports labels with replay and external data, versions it with DVC, gets hyperparameters from an LLM advisor, balances minority classes, fine-tunes YOLO.</li>
+        <li><b>Retraining agent:</b> exports labels, with examples of the old classes and external data, versions it with DVC, gets hyperparameters from an LLM advisor, balances minority classes, fine-tunes YOLO.</li>
         <li><b>Model registry:</b> deploys if mAP50 clears a gate; rollback and history.</li>
         <li><b>Dashboard (Next.js + FastAPI):</b> live pipeline graph, cluster review, alerts. Runs in Docker on the GPU.</li>
       </ul>
@@ -131,15 +132,15 @@
       </ul>
       <h4>Outcomes (GC10-DET, 100 test images)</h4>
       <div class="stats">
-        <div class="stat"><b>0 → 49</b><span>correct at<br>confidence 0.3</span></div>
-        <div class="stat"><b>30/75</b><span>never-seen<br>images found</span></div>
-        <div class="stat"><b>17/19</b><span>unseen waist<br>folding found</span></div>
+        <div class="stat"><b>28 → 58</b><span>of 100 images<br>correct</span></div>
+        <div class="stat"><b>0 → 39</b><span>of 70 images of<br>new classes</span></div>
+        <div class="stat"><b>16/18</b><span>unseen waist<br>folding found</span></div>
       </div>
       <ul>
-        <li>The operator named 2 clusters instead of drawing 64 boxes.</li>
-        <li>Full stack runs in Docker on the GPU; 40 automated tests.</li>
+        <li>Naming 3 clusters replaced drawing 65 boxes by hand.</li>
+        <li>Full stack runs in Docker on the GPU; 88 automated tests.</li>
       </ul>
-      <figure><img src="image2.png" alt="Results per class"><figcaption>Fig. 2. Correct detections per class.</figcaption></figure>
+      <figure><img src="image2.png" alt="Results per class"><figcaption>Fig. 2. Correct detections per class, before and after.</figcaption></figure>
     </div>
     <div class="hbar hd">Requirement Analysis</div>
     <div class="box">

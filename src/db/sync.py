@@ -245,8 +245,8 @@ def sync_pipeline_run(session: Session, run_id: str, kind: str | None = None) ->
         run.status = "complete"
     elif any(s == "failed" for s in statuses):
         run.status = "failed"
-    else:
-        run.status = "running"
+    else:  # runs are synced once they end or at start-up, so nothing here is still running
+        run.status = "interrupted"
     run.result = data
     session.add(run)
     session.flush()

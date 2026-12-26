@@ -283,7 +283,7 @@ The folder name becomes the defect class label. The FAISS index is built automat
 | `VLM_IMAGE_CACHE` | `1` | Reuse VLM results per image (content + prompt + model); makes runs resumable and boxes stable |
 | `USE_DYNAMIC_PROMPT` | `0` | Opt-in LLM-written VLM prompt (off for single-domain metallic runs) |
 | `YOLO_MIN_DEPLOY_MAP50` | `0.0` | Trained models below this mAP50 are registered but **not** deployed |
-| `REPLAY_MIN_CONF` / `REPLAY_MAX_IMAGES` | `0.5` / `150` | Known-class images replayed as pseudo-labels during fine-tuning |
+| `REPLAY_MIN_CONF` / `REPLAY_MAX_IMAGES` | `0.5` / `150` | Known-class images replayed as pseudo-labels during fine-tuning, only for classes with fewer than `REPLAY_BELOW_BOXES` (10) human-labelled boxes |
 | `FAISS_NOVELTY_THRESHOLD` | `0.35` | L2 distance above which a crop is flagged as novel |
 | `HDBSCAN_MIN_CLUSTER_SIZE` | `4` | Min crops required to form a cluster |
 | `HDBSCAN_MIN_SAMPLES` | `2` | HDBSCAN core-point density parameter |
@@ -458,7 +458,7 @@ uv run python main.py api
 
 - **Stable cluster identity.** Folder names (`cluster_000`) are renumbered every run. Each cluster instead gets a *fingerprint* (`data/clusters/cluster_registry.json`); naming a cluster in the dashboard stores the name on its fingerprint, so the same visual group is pre-labelled in later runs (one-to-one matching, cosine distance < `CLUSTER_MATCH_THRESHOLD`).
 - **Fail-fast pipeline.** Discovery stops with a clear message when YOLO errors/finds no unknown images, the VLM mostly fails, or no crops/novel crops remain. Only one discovery run and one retraining run can execute at a time.
-- **Safe retraining export.** Labels are rewritten (never appended) from de-duplicated boxes, a deterministic ~20% val split is created, and confident detections on known images are replayed as pseudo-labels so old classes are not forgotten.
+- **Safe retraining export.** Labels are rewritten (never appended) from de-duplicated boxes, a deterministic ~20% val split is created, and labelled images of the original classes (`data/external/original_classes`) go into every fine-tune so they are not forgotten. The model's own detections are replayed as pseudo-labels only for classes people have hardly labelled.
 - **Deploy gate.** Training never overwrites the live `models/best.pt`; only the deploy step (after the `YOLO_MIN_DEPLOY_MAP50` check) does. The known-defect registry and FAISS index are updated only after a real deployment, and named crops are promoted into `data/known_defect_crops/` so the next run recognises them.
 - **Autonomous loop state** lives in `data/orchestrator_state.json`; it only acts when named clusters or cluster sizes change.
 - **Tests:** `uv run pytest` (pure-logic suite, no GPU or API keys needed).

@@ -1,0 +1,324 @@
+DYN-EYE: HOW TO RUN, DEMO AND TEST
+==================================
+
+Project folder:
+  C:\Users\ahamr\Desktop\Projects\Ongoing\FYP\dyn-eye
+
+Contents
+  1. Start the system
+  2. The day before the review
+  3. The demo, step by step
+  4. After the demo: put everything back
+  5. Test every part of the system
+  6. If something goes wrong
+  7. What to say, and what not to claim
+
+
+----------------------------------------------------------------------
+1. START THE SYSTEM
+----------------------------------------------------------------------
+
+Use ONE of the two ways, never both at once. They share the same ports
+(8501 and 3000) and the same data.
+
+WAY A: directly on Windows (two PowerShell windows)
+
+  Window 1, the backend:
+
+    cd C:\Users\ahamr\Desktop\Projects\Ongoing\FYP\dyn-eye
+    $env:API_RELOAD="0"
+    $env:DVC_GIT_COMMIT="0"
+    uv run python main.py api
+
+  Window 2, the dashboard:
+
+    cd C:\Users\ahamr\Desktop\Projects\Ongoing\FYP\dyn-eye\web
+    npm run dev
+
+  API_RELOAD=0      stops the backend restarting in the middle of a run.
+  DVC_GIT_COMMIT=0  stops a fine-tune from making git commits by itself.
+  Always start it with "uv run". Without it, the dataset versioning step
+  of a fine-tune fails.
+
+  To stop: press Ctrl+C in both windows.
+
+WAY B: Docker (start Docker Desktop first)
+
+    cd C:\Users\ahamr\Desktop\Projects\Ongoing\FYP\dyn-eye
+    docker compose up -d
+
+  To stop:
+
+    docker compose down
+
+  After any code change, use "docker compose up --build -d" instead.
+
+THEN, for both ways:
+  Open http://localhost:3000
+  The top left must show "Live". If it does not, the backend is not
+  running yet. Wait about 20 seconds.
+
+
+----------------------------------------------------------------------
+2. THE DAY BEFORE THE REVIEW
+----------------------------------------------------------------------
+
+[ ] Do the whole demo once, from section 3 to section 4, on the same
+    laptop, with the charger plugged in.
+[ ] If you use Docker: run "docker compose up --build -d" once, with
+    internet, so the containers have the latest code.
+[ ] Do NOT put STREAM_BATCH_SIZE in the .env file. The demo needs the
+    normal batch size of 20.
+[ ] Do not delete data\vlm_image_cache.json. It holds the saved Gemini
+    answers for the demo images. With it, the demo needs no internet and
+    no working API key.
+[ ] Do not edit or re-save the images in data\demo. The saved answers
+    only match the exact files.
+[ ] Record your screen during the rehearsal, as a last-resort backup.
+
+Folders used in the demo:
+  data\demo\test_images   4 images for the Inference page
+  data\demo\live_stream   26 images for the live stream
+
+Note: the first stream run replaces the clusters now on the Clusters
+page (Oil Spots, waist_folding, Stratches). Your kept labels stay.
+
+
+----------------------------------------------------------------------
+3. THE DEMO, STEP BY STEP   (about 6 minutes, plus training)
+----------------------------------------------------------------------
+
+STEP 1. Show the result first   (1 to 2 minutes)
+  Page: Inference
+  - Choose an image from data\demo\test_images, leave the number at 0.1
+    and click "Compare".
+  - Left panel (Baseline): the starting model, before the loop.
+    Right panel (Finetuned): the main model, after one loop.
+
+      Image                         Defect         Baseline   Finetuned
+      img_06_424826800_00490.jpg    waist folding  nothing    0.88
+      img_03_4404612700_00049.jpg   waist folding  nothing    0.58
+      img_03_4402624500_00002.jpg   rolled pit     "oil_spot" 0.53
+      img_03_425638500_00716.jpg    punching hole  0.71       0.71
+
+    The numbers are the confidence of the correct defect name.
+
+  Say: "The left model knows six defects. It finds the punching hole,
+  but it misses the waist folding and calls the rolled pit an oil spot.
+  After one loop, the right model knows the new defects too. Now I will
+  show how the system learned them."
+
+STEP 2. Go back to the starting model   (30 seconds)
+  Page: Models
+  - Find v1_initial and click "Rollback". It takes about 10 seconds.
+  - Only v1_initial should now say "deployed".
+  This is needed: the main model already knows rolled pit and waist
+  folding, so it would not treat them as something new.
+
+STEP 3. Start the image stream   (1 minute)
+  Page: Overview
+  - On the image stream card, click "Start stream".
+  - In a new PowerShell window:
+
+      cd C:\Users\ahamr\Desktop\Projects\Ongoing\FYP\dyn-eye
+      uv run python scripts/feed_stream.py data/demo/live_stream --interval 1
+
+    With Docker, use this instead:
+
+      docker compose exec api python scripts/feed_stream.py data/demo/live_stream --interval 1
+
+  What to see: "Received" climbs to 26, "Known" to 6 and "Unknown" to
+  20. The 6 known images show defects the starting model has learned, so
+  they are filtered out. At 20 unknown images, discovery starts by
+  itself. Nobody clicks anything.
+
+STEP 4. Watch discovery   (10 to 30 seconds)
+  Page: Overview, "Pipeline graph" card
+  - The steps turn green one by one: YOLO routing, VLM annotation, crop
+    extraction, DINOv2 features, FAISS novelty, clustering.
+  - The bell at the top then says that clusters need names.
+
+STEP 5. Name the new defects   (1 to 2 minutes)
+  Page: Clusters
+  - There are 3 clusters. Open each one with "View all", then name it:
+
+      Cluster    Crops   What you see                    Name
+      largest    17      thin straight fold lines        waist_folding
+      middle     13      large pressed patches, marks    rolled_pit
+      smallest   7       clear oval dents                rolled_pit
+
+  - If a cluster says "Looks like ...", check that the name matches the
+    table and click "Confirm". Otherwise type the name and click
+    "Save names". Type the names exactly as above.
+  - Name all three. Two clusters may share one name: the system then
+    treats them as one class.
+  Say: "The system groups what looks alike. A person decides what it is.
+  Three names replace drawing 37 boxes by hand."
+
+STEP 6. Teach the model   (about 9 minutes, it runs by itself)
+  Page: FineTuning
+  - Leave "Currently active model" and click "Smart retrain".
+  - Go back to Overview, FineTuning tab, to show the steps running.
+  Use the training time for the poster or for questions. You do not have
+  to wait for the end.
+
+STEP 7. Show the new version   (only if the training has finished)
+  Page: Models
+  - A new version appears and is deployed by itself.
+  Page: Inference
+  - Compare the same 4 images again. In rehearsal, the new version found
+    all four defects: waist folding 0.73 and 0.36, rolled pit 0.34,
+    punching hole 0.71. Your numbers can differ a little. No model was
+    trained on these 4 images.
+  Say: "Every version is kept, so we can always go back."
+
+
+----------------------------------------------------------------------
+4. AFTER THE DEMO: PUT EVERYTHING BACK
+----------------------------------------------------------------------
+
+Do this after the rehearsal too, or the next demo will not work.
+
+  1. If training is still running, wait until it finishes.
+  2. Models page: find v4_20261225_123708 and click "Deploy". It takes
+     about 10 seconds. Check that it now says "deployed".
+     This is your main model.
+  3. Overview: click "Stop stream", then "Start over".
+     Without this, the same images are ignored as duplicates next time.
+  4. That is all, if you named all three clusters in step 5. If you left
+     one without a name, also run this in PowerShell, with the system
+     still running and AFTER "Start over":
+
+       Invoke-RestMethod -Method Post http://localhost:8501/api/v2/stream/release-clusters
+
+     Without it, the next demo stops at step 4 and waits for the name.
+
+Do NOT click "Factory reset". It removes your model versions.
+
+
+----------------------------------------------------------------------
+5. TEST EVERY PART OF THE SYSTEM
+----------------------------------------------------------------------
+
+A. Automatic tests (about 30 seconds, they never touch your real data)
+
+    cd C:\Users\ahamr\Desktop\Projects\Ongoing\FYP\dyn-eye
+    uv run python -m pytest tests -q
+
+   Expected: 88 passed, 0 failed.
+
+B. By hand, page by page
+
+   Overview
+   [ ] Top left shows "Live"
+   [ ] The pipeline graph shows the last discovery and fine-tune runs
+   [ ] Start stream, feed images, the counts go up
+   [ ] Feed the same images again: they are counted as duplicates
+   [ ] Stop stream, then Start over: the counts go back to 0
+
+   Clusters   (after a discovery run)
+   [ ] "View all" opens the crops of a cluster
+   [ ] Move a crop to another cluster, drop a crop
+   [ ] Merge two clusters
+   [ ] Name a cluster: it appears under "Kept labels"
+   Anything you name here is kept and used in later training. If you
+   used a test name, click "Forget" next to it under "Kept labels" once
+   the cluster itself is gone.
+
+   Upsampling
+   [ ] Changing an option updates the class balance chart
+   [ ] "Generate augmented images", then open a class: each original is
+       shown next to its copies
+   [ ] "Clear augmented images" removes the copies
+
+   FineTuning
+   [ ] "Analyze dataset" shows the planned settings
+   [ ] "Smart retrain" runs all 8 steps
+
+   Models
+   [ ] One version is marked deployed
+   [ ] Rollback to v1_initial works, then Deploy v4_20261225_123708
+
+   Inference
+   [ ] The 4 test images give the results in the table in step 1
+
+   Runs
+   [ ] Every run is listed, and opening one shows its steps
+
+C. Testing with new images (needs internet and the API key)
+
+   Images without a saved answer are sent to Gemini, which takes from
+   30 to 75 seconds each. Start with 5 images or fewer:
+   Overview > Discovery > "Select an image folder" > "Choose folder..."
+   > Upload > untick "Use cache" > "Trigger discovery".
+   Uploading replaces the images now in data\input_images.
+
+
+----------------------------------------------------------------------
+6. IF SOMETHING GOES WRONG
+----------------------------------------------------------------------
+
+The dashboard does not show "Live"
+  The backend is not running, or is still starting. Look at window 1, or
+  run: docker compose logs -f api
+
+"Port already in use"
+  The system is already running another way. Stop Docker with
+  "docker compose down", or close the other PowerShell windows.
+
+All images are counted as "known"
+  Step 2 was skipped: roll back to v1_initial. Then Stop stream,
+  Start over, and feed the images again.
+
+The images are counted as "duplicates"
+  They were fed before. Click Stop stream, then Start over, then Start
+  stream, and feed them again.
+
+Discovery does not start, and the card says "On hold"
+  It is waiting for names from the previous batch. Name those clusters,
+  or click "Continue without naming" on the stream card. Discovery then
+  starts within seconds.
+
+Discovery does not start, and the card says "... of 20 queued"
+  Fewer than 20 unknown images have arrived. Feed the whole folder.
+
+"503 UNAVAILABLE" or "high demand"
+  Gemini is overloaded. The system retries by itself. This does not
+  affect the demo images, whose answers are saved.
+
+"API key not valid"
+  Check GEMINI_API_KEY in the .env file, then restart the backend.
+
+Fine-tuning fails or is too slow
+  Skip it. Go to Models, deploy v4_20261225_123708, and show the
+  Inference page again.
+
+
+----------------------------------------------------------------------
+7. WHAT TO SAY, AND WHAT NOT TO CLAIM
+----------------------------------------------------------------------
+
+True, and safe to say:
+  - The system finds unknown defects, groups them, asks a person for the
+    name, and retrains itself.
+  - The starting model was trained on six defects. On 100 test images it
+    is right in 28, and in none of the 70 that show new defects.
+  - After one loop, the main model is right in 58 of 100, including 39
+    of those 70 (confidence 0.3).
+  - On the 74 test images never used in the fine-tune: 45, up from 28.
+  - It is best at waist folding (21 of 23), water spots and punching
+    holes (5 of 5 each).
+  - Its weak points: crease (5 of 23), and it forgets part of what it
+    knew. On the six original defects it drops from 28 to 19 of 30.
+
+Do not claim:
+  - That the loop alone taught the new defects. Discovery gave about
+    half of the rolled pit examples, a tenth of the waist folding ones
+    and none of the crease ones. The rest came from labelled images.
+  - That an independent operator named the clusters in the paper's run.
+    They were named after the majority class in the published labels.
+  - That the results are final. It is one run on 100 images, with only
+    5 images for each original defect.
+  - That Gemini gave its answers live, if the demo used saved ones. If
+    asked: "The answers for these images were saved from an earlier run,
+    because the free API is often overloaded."

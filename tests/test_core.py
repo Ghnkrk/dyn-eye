@@ -201,6 +201,30 @@ def test_replay_adds_known_classes_without_overriding_new_labels(sandbox, monkey
     assert r["total_mapped"] == 6  # replay is not counted as new labels
 
 
+def test_models_own_labels_are_not_replayed_for_classes_people_labelled(sandbox, monkeypatch):
+    from src.pipeline.orchestrator import AnnotationMapper
+
+    monkeypatch.setattr(sandbox, "LLM_MIN_CROPS_PER_CLASS", 1)
+    monkeypatch.setattr(sandbox, "REPLAY_BELOW_BOXES", 2)
+    _make_clusters(sandbox, n=6)
+    ds = sandbox.EXTERNAL_DATASETS_DIR / "original_classes"
+    for sub in ("train/images", "train/labels"):
+        (ds / sub).mkdir(parents=True)
+    (ds / "data.yaml").write_text("names: [rust]")
+    (ds / "train/images/r.jpg").write_bytes(b"x")
+    (ds / "train/labels/r.txt").write_text("0 0.5 0.5 0.1 0.1\n0 0.2 0.2 0.1 0.1")
+    records = []
+    for name, cls in (("has_labels.jpg", "rust"), ("has_none.jpg", "dent")):
+        (sandbox.INPUT_IMAGES_DIR / name).write_bytes(b"x")
+        records.append({"image_path": str(sandbox.INPUT_IMAGES_DIR / name),
+                        "detections": [{"class_name": cls, "bbox_xywhn": [.3, .3, .1, .1]}]})
+    sandbox.KNOWN_REPLAY_JSON.write_text(json.dumps(records))
+
+    r = AnnotationMapper().map_cluster_labels_to_yolo({"c_000": "scratch"}, ["dent", "rust"])
+    sources = json.loads((sandbox.YOLO_DATASET_DIR / "sources.json").read_text())
+    assert r["replay_images"] == 1 and sources["has_none"] == "replay" and "has_labels" not in sources
+
+
 def test_external_dataset_is_remapped_by_name_and_keeps_its_split(sandbox):
     import yaml
     from src.pipeline.orchestrator import AnnotationMapper
@@ -323,3 +347,53 @@ def test_registry_falls_back_when_the_model_file_is_unreadable(sandbox):
     weights.write_bytes(b"not a model")
     entry = mr.ModelRegistry().register_version(str(weights), classes=["rolled_pit"])
     assert entry["classes"] == ["rolled_pit", *sandbox.BASELINE_CLASSES]
+
+
+# ── run history ──────────────────────────────────────────────
+
+def test_run_cut_off_by_a_restart_is_not_shown_as_running(sandbox):
+    from sqlmodel import select
+
+    from src.db import sync
+    from src.db.models import PipelineRun
+    from src.db.session import get_session
+
+    for run_id, last in {"cutoff": "running", "finished": "success"}.items():
+        (sandbox.PIPELINE_RUNS_DIR / f"{run_id}.json").write_text(json.dumps(
+            {"run_id": run_id, "steps": {"yolo_inference": {"status": "success"}, "vlm_annotation": {"status": last}}}))
+    with get_session() as session:
+        sync.sync_all_pipeline_runs(session)
+        found = {r.run_id: r.status for r in session.exec(select(PipelineRun))}
+    assert found["cutoff"] == "interrupted" and found["finished"] == "complete"
+
+
+def test_training_does_not_leave_mlflow_autologging_on(sandbox, tmp_path, monkeypatch):
+    """Ultralytics turns it on; left on, it logs every clustering fit and slows the next discovery run."""
+    import mlflow
+    import sklearn.cluster  # noqa: F401  (autolog only acts on libraries already loaded)
+    import ultralytics
+    from mlflow.utils.autologging_utils import autologging_is_disabled
+    from src.retraining.tools import train_yolo as T
+
+    class FailingYOLO:
+        def __init__(self, *_):
+            pass
+
+        def add_callback(self, *_):
+            pass
+
+        def train(self, **_):
+            mlflow.autolog()  # the call Ultralytics makes
+            assert not autologging_is_disabled("sklearn")
+            raise RuntimeError("out of memory")
+
+    monkeypatch.setattr(ultralytics, "YOLO", FailingYOLO)
+    monkeypatch.setattr(T, "YOLO", FailingYOLO, raising=False)
+    base, data = tmp_path / "base.pt", tmp_path / "data.yaml"
+    base.write_bytes(b"x")
+    data.write_text("names: [a]")
+
+    result = T.train_yolo(data_yaml=str(data), model_path=str(base), epochs=1)
+
+    assert not result["success"] and "out of memory" in result["error"]
+    assert autologging_is_disabled("sklearn")

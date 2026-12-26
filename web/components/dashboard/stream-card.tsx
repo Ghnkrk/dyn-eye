@@ -138,7 +138,7 @@ export function StreamCard() {
           <>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Tile label="Received" value={stream.received} hint="All images the stream has handled so far" />
-              <Tile label="Known" value={stream.known} hint="The model recognised a defect; kept as replay data for fine-tuning" />
+              <Tile label="Known" value={stream.known} hint="The model recognised a defect, so the image skips discovery" />
               <Tile label="Unknown" value={stream.unknown} hint="Nothing recognised; sent on to discovery" />
               <Tile
                 label={stream.rejected ? "Duplicates / unreadable" : "Duplicates"}

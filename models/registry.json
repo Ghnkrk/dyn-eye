@@ -7,10 +7,22 @@
       "original_path": "C:\\Users\\ahamr\\Desktop\\Projects\\Ongoing\\FYP\\dyn-eye\\models\\best_initial.pt",
       "timestamp": "20261110_165636",
       "created_at": "2026-11-10T16:56:36.767712+00:00",
-      "metrics": {},
-      "training_config": {},
+      "metrics": {
+        "map50": 0.80928,
+        "map50_95": 0.45365,
+        "precision": 0.77078,
+        "recall": 0.77866
+      },
+      "training_config": {
+        "epochs": 32,
+        "imgsz": 640,
+        "batch": 16,
+        "freeze": 10,
+        "patience": 15,
+        "seed": 42
+      },
       "source": "factory_reset",
-      "notes": "Original 6-class YOLOv8 base model",
+      "notes": "Starting model: YOLO11-L trained on the six original classes",
       "classes": [
         "inclusion",
         "oil_spot",
@@ -19,7 +31,10 @@
         "water_spot",
         "welding_line"
       ],
-      "dataset_stats": {},
+      "dataset_stats": {
+        "train_images": 1041,
+        "val_images": 184
+      },
       "size_mb": 48.8,
       "status": "retired"
     },
@@ -207,10 +222,136 @@
         }
       },
       "size_mb": 48.81,
+      "status": "retired"
+    },
+    {
+      "version_id": "v4_20261225_123708",
+      "version_num": 4,
+      "path": "C:\\Users\\ahamr\\Desktop\\Projects\\Ongoing\\FYP\\dyn-eye\\models\\versions\\best_v4_20261225_123708.pt",
+      "original_path": "C:\\Users\\ahamr\\Desktop\\Projects\\Ongoing\\FYP\\dyn-eye\\models\\versions\\best_v4_20261225_123708.pt",
+      "timestamp": "20261225_123708",
+      "created_at": "2026-12-25T12:35:29.707094+00:00",
+      "metrics": {
+        "map50": 0.44657841711345525,
+        "map50_95": 0.1888546346474018,
+        "precision": 0.4350352919819576,
+        "recall": 0.47376767677670373
+      },
+      "training_config": {
+        "epochs": 60,
+        "imgsz": 640,
+        "batch": 16,
+        "lr0": 0.008,
+        "lrf": 0.01,
+        "momentum": 0.937,
+        "weight_decay": 0.0005,
+        "warmup_epochs": 3.0,
+        "patience": 15,
+        "optimizer": "AdamW",
+        "cos_lr": true,
+        "freeze": 10,
+        "augment": true,
+        "mosaic": 1.0,
+        "mixup": 0.15,
+        "degrees": 15.0,
+        "translate": 0.2,
+        "scale": 0.5,
+        "flipud": 0.5,
+        "fliplr": 0.5,
+        "hsv_h": 0.015,
+        "hsv_s": 0.7,
+        "hsv_v": 0.4
+      },
+      "source": "llm-advised-finetuning",
+      "notes": "Fine-tuned from v1_initial with 65 labels from a discovery run on the 100 test images, the Roboflow set and the original-class set. Labels named by majority published class.",
+      "classes": [
+        "inclusion",
+        "oil_spot",
+        "punching_hole",
+        "silk_spot",
+        "water_spot",
+        "welding_line",
+        "rolled_pit",
+        "waist_folding",
+        "crease"
+      ],
+      "dataset_stats": {
+        "total_crops": 65,
+        "num_classes": 2,
+        "classes": {
+          "rolled_pit": 31,
+          "waist_folding": 34
+        },
+        "upsampling": {
+          "target_ratio": 0.5,
+          "max_factor": 3.0,
+          "imbalance_threshold": 2.0,
+          "allow_rotate90": false,
+          "transforms": {
+            "hflip": true,
+            "vflip": true,
+            "rot180": true,
+            "rot90": false,
+            "contrast": true,
+            "gamma": true,
+            "blur": true,
+            "noise": true
+          },
+          "seed": 42,
+          "dry_run": false,
+          "before": {
+            "inclusion": 112,
+            "oil_spot": 93,
+            "punching_hole": 60,
+            "silk_spot": 64,
+            "water_spot": 68,
+            "welding_line": 57,
+            "rolled_pit": 58,
+            "waist_folding": 289,
+            "crease": 84
+          },
+          "after": {
+            "inclusion": 152,
+            "oil_spot": 147,
+            "punching_hole": 145,
+            "silk_spot": 145,
+            "water_spot": 145,
+            "welding_line": 145,
+            "rolled_pit": 145,
+            "waist_folding": 289,
+            "crease": 145
+          },
+          "generated_images": 357,
+          "minority_classes": [
+            "crease",
+            "inclusion",
+            "oil_spot",
+            "punching_hole",
+            "rolled_pit",
+            "silk_spot",
+            "water_spot",
+            "welding_line"
+          ],
+          "classes_upsampled": [
+            "welding_line",
+            "rolled_pit",
+            "punching_hole",
+            "silk_spot",
+            "water_spot",
+            "crease",
+            "oil_spot",
+            "inclusion"
+          ],
+          "capped_classes": [],
+          "limited_classes": [],
+          "enabled": true
+        }
+      },
+      "size_mb": 48.81,
       "status": "deployed"
     }
   ],
-  "current": "v3_20261111_130155",
+  "current": "v4_20261225_123708",
   "deployment_history": [
     {
       "version_id": "v2_20261111_115849",
@@ -224,6 +365,13 @@
       "previous_version": "v2_20261111_115849",
       "deployed_at": "2026-11-11T13:01:56.268699+00:00",
       "confirmed_by": "auto-deploy",
+      "action": "deploy"
+    },
+    {
+      "version_id": "v4_20261225_123708",
+      "previous_version": "v3_20261111_130155",
+      "deployed_at": "2026-12-25T12:37:11.967552+00:00",
+      "confirmed_by": "installed after evaluation",
       "action": "deploy"
     }
   ]

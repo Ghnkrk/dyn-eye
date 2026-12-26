@@ -20,6 +20,19 @@ from src.utils import get_logger
 log = get_logger("train_yolo")
 
 
+def _stop_mlflow_autolog() -> None:
+    """
+    Ultralytics calls mlflow.autolog() when training starts and never undoes it. Every later
+    scikit-learn fit in this process is then logged as its own MLflow run, which made the
+    clustering step of the next discovery run take about a minute instead of a second.
+    """
+    try:
+        import mlflow
+        mlflow.autolog(disable=True)
+    except Exception as e:
+        log.warning(f"Could not switch off MLflow autologging: {e}")
+
+
 def train_yolo(
     data_yaml: str | None = None,
     model_path: str | None = None,
@@ -217,7 +230,10 @@ def train_yolo(
             **aug_params,
         }
 
-        results = model.train(**train_args)
+        try:
+            results = model.train(**train_args)
+        finally:
+            _stop_mlflow_autolog()
 
         # Find the best model
         train_dir = cfg.PROJECT_ROOT / "runs" / "train" / proj

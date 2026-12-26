@@ -69,7 +69,7 @@ async def system_reset_all(req: ResetRequest | None = None):
                 "metrics": {},
                 "training_config": {},
                 "source": "factory_reset",
-                "notes": "Original 6-class YOLOv8 base model",
+                "notes": "Starting model: YOLO11-L trained on the six original classes",
                 "classes": initial_classes,
                 "dataset_stats": {},
                 "size_mb": round(initial_model.stat().st_size / (1024 * 1024), 2),

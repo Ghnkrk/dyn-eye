@@ -144,9 +144,12 @@ class AnnotationMapper:
         """
         Add known-class images (pseudo-labelled by the current model during the
         discovery run) to `samples` so fine-tuning keeps the old classes.
+        Only images showing a class with fewer than cfg.REPLAY_BELOW_BOXES boxes
+        in `samples`: human labels are better than the model's own.
         Deterministic subset, capped at cfg.REPLAY_MAX_IMAGES.
         """
         import hashlib
+        from collections import Counter
         from src.pipeline.stream_intake import replay_records
 
         replay = []
@@ -159,6 +162,7 @@ class AnnotationMapper:
         replay += replay_records()
 
         name_to_idx = {n.lower(): i for n, i in label_to_idx.items()}
+        boxes = Counter(int(line.split()[0]) for e in samples.values() for line in e["lines"])
         candidates = sorted(replay, key=lambda r: hashlib.md5(r["image_path"].encode()).hexdigest())
         added = 0
         for rec in candidates:
@@ -173,13 +177,15 @@ class AnnotationMapper:
             if src.stem in samples:      # never override a newly named label
                 continue
             lines = []
+            needed = False
             for d in rec["detections"]:
                 idx = name_to_idx.get(d["class_name"].lower())
                 if idx is None:
                     continue
+                needed = needed or boxes[idx] < cfg.REPLAY_BELOW_BOXES
                 cx, cy, w, h = d["bbox_xywhn"]
                 lines.append(f"{idx} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
-            if lines:
+            if lines and needed:
                 samples[src.stem] = {"src": src, "lines": lines, "source": "replay"}
                 added += 1
         if added:
@@ -242,7 +248,7 @@ class AnnotationMapper:
     ) -> dict:
         """
         Build the YOLO training set: human labels of all discovery runs on their
-        original full images, plus replay and external datasets.
+        original full images, plus external datasets, and replay for classes those hardly cover.
 
         Args:
             cluster_labels: {cluster_folder_name: assigned_label} of the current clusters
@@ -290,9 +296,9 @@ class AnnotationMapper:
             if line not in entry["lines"]:
                 entry["lines"].append(line)
 
-        # ── Replay: known images + current-model detections as pseudo-labels ──
-        replay_images = self._add_replay_samples(samples, label_to_idx)
+        # ── Human-labelled datasets first, then replay for what they do not cover ──
         external_images = self._add_external_samples(samples, label_names, label_to_idx)
+        replay_images = self._add_replay_samples(samples, label_to_idx)
         for stem in incomplete:
             samples.pop(stem, None)
         total_mapped = sum(len(e["lines"]) for e in samples.values() if e["source"] == "cluster")

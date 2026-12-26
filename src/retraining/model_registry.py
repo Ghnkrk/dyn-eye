@@ -70,7 +70,7 @@ class ModelRegistry:
                         "metrics": {},   # unknown for the imported baseline — never fabricate
                         "training_config": {},
                         "source": "auto_initialization",
-                        "notes": "Original 6-class YOLOv8 base model",
+                        "notes": "Starting model: YOLO11-L trained on the six original classes",
                         "classes": list(cfg.BASELINE_CLASSES),
                         "dataset_stats": {},
                         "size_mb": round(initial_model.stat().st_size / (1024 * 1024), 2),

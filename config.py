@@ -60,8 +60,11 @@ for d in [
 YOLO_CONFIDENCE_THRESHOLD = 0.30
 
 # Replay: known-class images + the CURRENT model's detections are mixed into the
-# fine-tuning set as pseudo-labels so old classes are not forgotten when the
-# exported dataset otherwise contains only newly named defects.
+# fine-tuning set as pseudo-labels so old classes are not forgotten. Only for
+# classes with fewer human-labelled boxes than this: the model's own labels are
+# often wrong, and an unknown defect it mistakes for a known class would be
+# learned as that class. data/external/original_classes covers the original six.
+REPLAY_BELOW_BOXES = 10
 KNOWN_REPLAY_JSON = DATA_DIR / "known_replay.json"
 REPLAY_MIN_CONF = 0.50        # only confident detections become pseudo-labels
 REPLAY_MAX_IMAGES = 150       # cap so replay never drowns the new classes

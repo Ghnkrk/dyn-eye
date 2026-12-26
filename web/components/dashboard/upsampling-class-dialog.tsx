@@ -10,6 +10,7 @@ import { upsamplingApi } from "@/lib/api";
 import type { UpsamplingAugmented, UpsamplingGroup } from "@/lib/types";
 
 export function originLabel(origin: string) {
+  if (origin === "external") return "External"; // totals are per kind, not per dataset
   if (origin.startsWith("external:")) return `External · ${origin.slice("external:".length)}`;
   if (origin === "cluster") return "Cluster";
   if (origin === "replay") return "Replay";
