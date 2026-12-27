@@ -91,6 +91,7 @@ THEN, for both ways:
 Folders used in the demo:
   data\demo\test_images   4 images for the Inference page
   data\demo\live_stream   26 images for the live stream
+  data\demo\production_line   60 images, a longer stream (optional)
 
 Note: the first stream run replaces the clusters now on the Clusters
 page (Oil Spots, waist_folding, Stratches). Your kept labels stay.
@@ -145,6 +146,18 @@ STEP 3. Start the image stream   (1 minute)
   20. The 6 known images show defects the starting model has learned, so
   they are filtered out. At 20 unknown images, discovery starts by
   itself. Nobody clicks anything.
+
+  Longer version, more like a real line (about 1 minute of feeding): in
+  the command above, replace live_stream with production_line. Then
+  "Received" climbs to 60, "Known" to 40 and "Unknown" to 20, and images
+  keep arriving while discovery starts. The clusters are the same, so
+  steps 4 to 7 do not change. Use one folder or the other, not both:
+  the 20 unknown images are the same ones.
+
+  If they ask where the images come from: "We have no access to a
+  production line, so we replay images from the public GC10-DET dataset
+  as a camera would send them. The system only watches a folder, so a
+  real camera would just save its pictures there."
 
 STEP 4. Watch discovery   (10 to 30 seconds)
   Page: Overview, "Pipeline graph" card
@@ -338,6 +351,13 @@ page than the main model (0.447):
   model was checked on its six defects only, the main model on nine. On
   the same 100 test images, the main model gets 58 right and the
   starting model 28."
+
+If they ask about crescent gap, the tenth defect in the dataset:
+  "Discovery does not find it yet. In our test, Gemini treated the
+  curved cut-out as the normal shape of the strip and did not mark it
+  in any of 19 images. The instruction we give Gemini needs to describe
+  what a normal strip edge looks like."
+  So do not feed crescent gap images in the demo.
 
 Do not claim:
   - That the loop alone taught the new defects. Discovery gave about
