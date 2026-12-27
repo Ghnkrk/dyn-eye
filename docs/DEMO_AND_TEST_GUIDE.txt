@@ -38,7 +38,10 @@ WAY A: directly on Windows (two PowerShell windows)
   Window 2, the dashboard:
 
     cd C:\Users\ahamr\Desktop\Projects\Ongoing\FYP\dyn-eye\web
-    npm run dev
+    npm.cmd run dev
+
+  Type "npm.cmd", not "npm". PowerShell on this laptop blocks plain
+  "npm" with the error "npm.ps1 is not digitally signed".
 
   API_RELOAD=0      stops the backend restarting in the middle of a run.
   DVC_GIT_COMMIT=0  stops a fine-tune from making git commits by itself.

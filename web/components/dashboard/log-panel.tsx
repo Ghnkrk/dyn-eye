@@ -20,11 +20,15 @@ const LEVEL_COLOR: Record<string, string> = {
 export function LogPanel() {
   const logs = useLiveStore((s) => s.logs);
   const clearLogs = useLiveStore((s) => s.clearLogs);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const follow = useRef(true); // off while the user has scrolled up to read older lines
 
+  // Scroll only the log box: scrollIntoView would move the whole page as well.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [logs.length]);
+    if (logs.length === 0) follow.current = true;
+    const viewport = contentRef.current?.closest<HTMLElement>("[data-slot=scroll-area-viewport]");
+    if (viewport && follow.current) viewport.scrollTop = viewport.scrollHeight;
+  }, [logs]);
 
   return (
     <Card className="flex h-full flex-col">
@@ -35,8 +39,14 @@ export function LogPanel() {
         </Button>
       </CardHeader>
       <CardContent className="flex-1 overflow-hidden pt-0">
-        <ScrollArea className="h-[420px] rounded-md border bg-muted/30 p-3">
-          <div className="font-mono text-xs leading-relaxed">
+        <ScrollArea
+          className="h-[420px] rounded-md border bg-muted/30 p-3"
+          onScrollCapture={(e) => {
+            const box = e.target as HTMLElement;
+            follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+          }}
+        >
+          <div ref={contentRef} className="font-mono text-xs leading-relaxed">
             {logs.length === 0 && <p className="text-muted-foreground">No log events yet.</p>}
             {logs.map((evt, i) => (
               <div key={`${evt.ts}-${i}`} className="flex gap-2">
@@ -45,7 +55,6 @@ export function LogPanel() {
                 <span className={cn(LEVEL_COLOR[evt.level] ?? "text-foreground")}>{evt.message}</span>
               </div>
             ))}
-            <div ref={bottomRef} />
           </div>
         </ScrollArea>
       </CardContent>
