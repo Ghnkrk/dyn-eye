@@ -36,7 +36,7 @@
         "val_images": 184
       },
       "size_mb": 48.8,
-      "status": "retired"
+      "status": "deployed"
     },
     {
       "version_id": "v2_20261111_115849",
@@ -348,10 +348,10 @@
         }
       },
       "size_mb": 48.81,
-      "status": "deployed"
+      "status": "retired"
     }
   ],
-  "current": "v4_20261225_123708",
+  "current": "v1_initial",
   "deployment_history": [
     {
       "version_id": "v2_20261111_115849",
@@ -373,6 +373,13 @@
       "deployed_at": "2026-12-25T12:37:11.967552+00:00",
       "confirmed_by": "installed after evaluation",
       "action": "deploy"
+    },
+    {
+      "version_id": "v1_initial",
+      "previous_version": "v4_20261225_123708",
+      "deployed_at": "2026-12-27T06:56:48.344406+00:00",
+      "confirmed_by": "dashboard",
+      "action": "rollback"
     }
   ]
 }
