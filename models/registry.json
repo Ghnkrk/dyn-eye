@@ -36,7 +36,7 @@
         "val_images": 184
       },
       "size_mb": 48.8,
-      "status": "deployed"
+      "status": "retired"
     },
     {
       "version_id": "v2_20261111_115849",
@@ -349,9 +349,136 @@
       },
       "size_mb": 48.81,
       "status": "retired"
+    },
+    {
+      "version_id": "v5_20261227_070946",
+      "version_num": 5,
+      "path": "C:\\Users\\ahamr\\Desktop\\Projects\\Ongoing\\FYP\\dyn-eye\\models\\versions\\best_v5_20261227_070946.pt",
+      "original_path": "C:\\Users\\ahamr\\Desktop\\Projects\\Ongoing\\FYP\\dyn-eye\\models\\versions\\best_v20261227_123027.pt",
+      "timestamp": "20261227_070946",
+      "created_at": "2026-12-27T07:09:46.295330+00:00",
+      "metrics": {
+        "map50": 0.5087375139938811,
+        "map50_95": 0.21802641166219536,
+        "precision": 0.5193198182412554,
+        "recall": 0.4686042607826724
+      },
+      "training_config": {
+        "epochs": 20,
+        "imgsz": 640,
+        "batch": 16,
+        "lr0": 0.008,
+        "lrf": 0.01,
+        "momentum": 0.937,
+        "weight_decay": 0.0005,
+        "warmup_epochs": 3.0,
+        "patience": 15,
+        "optimizer": "AdamW",
+        "cos_lr": true,
+        "freeze": 18,
+        "augment": true,
+        "mosaic": 1.0,
+        "mixup": 0.15,
+        "degrees": 15.0,
+        "translate": 0.2,
+        "scale": 0.5,
+        "flipud": 0.5,
+        "fliplr": 0.5,
+        "hsv_h": 0.015,
+        "hsv_s": 0.7,
+        "hsv_v": 0.4
+      },
+      "source": "llm-advised-finetuning",
+      "notes": "Dataset has 70 crops across 3 classes (min 13/class). Sufficient for fine-tuning with augmentation.",
+      "classes": [
+        "inclusion",
+        "oil_spot",
+        "punching_hole",
+        "silk_spot",
+        "water_spot",
+        "welding_line",
+        "rolled_pit",
+        "waist_folding",
+        "crease"
+      ],
+      "dataset_stats": {
+        "total_crops": 70,
+        "num_classes": 3,
+        "classes": {
+          "oil_spot": 13,
+          "rolled_pit": 40,
+          "waist_folding": 17
+        },
+        "upsampling": {
+          "target_ratio": 0.5,
+          "max_factor": 3.0,
+          "imbalance_threshold": 2.0,
+          "allow_rotate90": true,
+          "transforms": {
+            "hflip": true,
+            "vflip": true,
+            "rot180": true,
+            "rot90": true,
+            "contrast": true,
+            "gamma": true,
+            "blur": true,
+            "noise": true
+          },
+          "seed": 42,
+          "dry_run": false,
+          "before": {
+            "inclusion": 112,
+            "oil_spot": 104,
+            "punching_hole": 60,
+            "silk_spot": 64,
+            "water_spot": 68,
+            "welding_line": 57,
+            "rolled_pit": 66,
+            "waist_folding": 271,
+            "crease": 84
+          },
+          "after": {
+            "inclusion": 136,
+            "oil_spot": 139,
+            "punching_hole": 136,
+            "silk_spot": 136,
+            "water_spot": 136,
+            "welding_line": 137,
+            "rolled_pit": 136,
+            "waist_folding": 271,
+            "crease": 137
+          },
+          "generated_images": 336,
+          "minority_classes": [
+            "crease",
+            "inclusion",
+            "oil_spot",
+            "punching_hole",
+            "rolled_pit",
+            "silk_spot",
+            "water_spot",
+            "welding_line"
+          ],
+          "classes_upsampled": [
+            "welding_line",
+            "punching_hole",
+            "silk_spot",
+            "rolled_pit",
+            "water_spot",
+            "crease",
+            "oil_spot",
+            "inclusion"
+          ],
+          "capped_classes": [],
+          "limited_classes": [],
+          "enabled": true
+        }
+      },
+      "size_mb": 48.81,
+      "status": "deployed"
     }
   ],
-  "current": "v1_initial",
+  "current": "v5_20261227_070946",
   "deployment_history": [
     {
       "version_id": "v2_20261111_115849",
@@ -380,6 +507,13 @@
       "deployed_at": "2026-12-27T06:56:48.344406+00:00",
       "confirmed_by": "dashboard",
       "action": "rollback"
+    },
+    {
+      "version_id": "v5_20261227_070946",
+      "previous_version": "v1_initial",
+      "deployed_at": "2026-12-27T07:09:46.824820+00:00",
+      "confirmed_by": "auto-deploy",
+      "action": "deploy"
     }
   ]
 }
